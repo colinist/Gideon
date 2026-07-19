@@ -1,7 +1,7 @@
 # Project Gideon — Source of Truth
 
 **Project:** Gideon (the homelab/AI system at thecol.in)
-**Last updated:** July 19, 2026 (folded in the May 21 Phase-5/BP patch set — Phase 5 re-scoped and no longer deprioritized, §6.6 nutrition capture added, §15 hypertension/nutrition/Fitbit/Omron rows; prior — May 17: Gemini cut from routing, §7.1/§7.2 rewritten, S4-reserved zone, per-model access principle)
+**Last updated:** July 19, 2026 (folded in the May 21 Phase-5/BP patch set — Phase 5 re-scoped and no longer deprioritized, §6.6 nutrition capture added, §15 hypertension/nutrition/Fitbit/Omron rows; **also 2026-07-19: Gideon_AI OS corrected Debian 12 → Debian 13 Trixie for HX 370 hardware support, XFCE+VNC build surface confirmed, Phase-1 install runbook + phase-0 bootstrap script added**; prior — May 17: Gemini cut from routing, §7.1/§7.2 rewritten, S4-reserved zone, per-model access principle)
 **Status:** Hardware procurement complete. Gideon_AI delivered + smoke-tested May 14. coliNAS burn-in complete. Gideon_Beast on hand (running as `colinseum` pre-Bazzite reformat). Phase 1 not yet started.
 
 This document supersedes all prior summaries and artifacts. Where past chats contradicted each other, the most recent locked decision wins. Notable supersessions called out inline.
@@ -241,7 +241,7 @@ Tailscale-friendly hostnames (lowercase, dashes): `gideon-ai`, `gideon-beast`, `
 
 ### Operating system + base
 
-- Debian 12 (Bookworm) — server install, no GUI initially
+- **Debian 13 (Trixie, kernel 6.12)** — server install, no physical GUI. **Corrected from Debian 12 (Bookworm) on 2026-07-19: the HX 370 / Radeon 890M / MediaTek WiFi 7 in Gideon_AI need kernel 6.12; Bookworm's 6.1 predates them (no WiFi, no GPU accel). Trixie changes nothing downstream — same LUKS, same governance, same stack.** A lean XFCE desktop + TigerVNC (localhost-bound, reached over Tailscale/SSH tunnel) provides the §6 build surface; no desktop runs on the physical console. Install procedure: `PHASE1-INSTALL-RUNBOOK.md` + `gideon-phase0-setup.sh`.
 - systemd for service management
 - UFW firewall — deny incoming except SSH and Tailscale
 - fail2ban on SSH

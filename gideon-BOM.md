@@ -2,7 +2,7 @@
 
 **Purpose:** single canonical reference for hardware identifiers, network addressing, user accounts, and physical mappings. Update as state changes. Companion to `thecolinsourceoftruth.md` (architecture) and `RESUME-2026-05-17.md` (build state).
 
-**Last updated:** 2026-07-19 (folded in the May 21 Phase-5/BP patch set — Omron Evolv, smart-scale deferral, colinist@gmail.com Fitbit account, Fitbit/Omron/Nutritionix vendors)
+**Last updated:** 2026-07-19 (folded in the May 21 Phase-5/BP patch set — Omron Evolv, smart-scale deferral, colinist@gmail.com Fitbit account, Fitbit/Omron/Nutritionix vendors; **Gideon_AI OS corrected Debian 12 → Debian 13 Trixie for HX 370 hardware support**)
 **Update protocol:** when a value changes (IP reservation, MAC, hostname rename, drive swap, etc.), update the relevant row and bump the date.
 
 ---
@@ -11,7 +11,7 @@
 
 | Role | Hostname | Model | CPU | RAM | Storage (system) | OS | Notes |
 |---|---|---|---|---|---|---|---|
-| Always-on backbone | `gideon-ai` (display: `Gideon_AI`) | Minisforum AI X1 Pro-370 | Ryzen AI 9 HX 370 (12C/24T, Zen 5) | 64GB DDR5-5600 | 1TB NVMe (3× M.2 slots) | Debian 12 + LUKS *(install pending Phase 1)* | **Delivered + smoke-tested 2026-05-14.** Order MS69014. Primary build surface from Phase 1 on. |
+| Always-on backbone | `gideon-ai` (display: `Gideon_AI`) | Minisforum AI X1 Pro-370 | Ryzen AI 9 HX 370 (12C/24T, Zen 5) | 64GB DDR5-5600 | 1TB NVMe (3× M.2 slots) | Debian 13 (Trixie) + LUKS *(install pending Phase 1)* | **Delivered + smoke-tested 2026-05-14.** Order MS69014. Primary build surface from Phase 1 on. **OS = Trixie (kernel 6.12) not Bookworm — HX 370 / 890M / MediaTek WiFi 7 need it (2026-07-19). Install: `PHASE1-INSTALL-RUNBOOK.md` + `gideon-phase0-setup.sh`.** |
 | On-demand GPU | `gideon-beast` (display: `Gideon_Beast`) | NUC11 Beast Canyon | i9-11900KB (8C/16T) | 64GB | Samsung 980 Pro 500GB (boot) + Kingston NV2 1TB (data/games) | Bazzite-GNOME-Nvidia *(reformat pending — currently running as `colinseum`)* | RTX 3080 10GB. At 192.168.50.70, MAC `1C:69:7A:D3:87:75`. Sunshine game-stream host. |
 | Storage | `colinas` (display: `coliNAS`) | UGREEN DXP8800 Plus | i5-1235U | 8GB DDR5 (factory) | 119.2GB internal NVMe | UGOS Pro | 8-bay, 2× 10GbE. Hostname set to lowercase `colinas` (2026-05). UGOS doesn't provision `/home` — chdir error on login is a known quirk, ignore. |
 
