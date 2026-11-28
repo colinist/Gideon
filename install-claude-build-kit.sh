@@ -20,8 +20,7 @@
 #   - jq, curl installed
 #   - Docker installed and `docker` group exists
 #   - auditd installed (apt install auditd)
-#   - LiteLLM running on http://127.0.0.1:4000 (or skip the reviewer install
-#     and add it after Phase 6d when LiteLLM comes up)
+#   - LiteLLM at http://127.0.0.1:4000 is NOT required for install: it deploys in Phase 2. Until then the reviewer escalates every Tier B command to the terminal; do not skip the reviewer.
 # ============================================================================
 
 set -euo pipefail
@@ -133,7 +132,7 @@ ExecStart=/usr/bin/curl -sS --max-time 5 \
   -H "Priority: urgent" \
   -H "Tags: warning,lock" \
   -d "Someone modified /etc/sudoers.d/claude-build at $(date -u). Investigate immediately." \
-  https://ntfy.thecol.in/build-reviewer
+  https://ntfy.thecol.in/gideon-alerts
 EOF
 
 systemctl daemon-reload
@@ -146,10 +145,10 @@ echo ""
 echo "Next steps:"
 echo "  1. Test Claude SSH access: ssh claude@<host> from Claude Code's machine"
 echo "  2. Test sudo allowlist:    sudo -u claude claude-sudo docker ps"
-echo "  3. When MVP complete, run: sudo revoke-claude-sudo"
+echo "  3. At the END OF EACH PHASE, run: sudo revoke-claude-sudo (re-instate per build-kit-playbook.md §15)"
 echo ""
 echo "Reviewer scripts assume LiteLLM is at http://127.0.0.1:4000."
-echo "If you're installing this BEFORE Phase 6d (LiteLLM deploy), the"
+echo "If you're installing this BEFORE Phase 2 (LiteLLM deploy), the"
 echo "reviewer will escalate every Tier B command to Colin until LiteLLM"
 echo "comes up. That's the safe default."
 echo "============================================================"

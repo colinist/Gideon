@@ -27,16 +27,16 @@ Phase model · 1 Hardware inventory · 2 Network stack · 3 Software stack — G
 
 ## Phase model
 
-*Locked May 14, 2026.* Order 1 -> 2 -> 3; 4-7 independent once 3 ships; 8 optional. Phase 5 priority elevated May 21 (BP diagnosis, §15). §12 = execution view; this section = scope/success-criteria authority.
+*Locked May 14, 2026.* Order 1 -> 2 -> 3 -> 4 -> 5 -> (6 and 7, either order, independent of each other); 8 optional. Phases 5 and 6 require receipt-playbook Phase D (shared Postgres + Metabase) from Phase 4. There is no Phase 0: "phase0" in `gideon-phase0-setup.sh` means the Phase 1 entry bootstrap (§13 order). Playbook sub-phase labels: receipt A-G = Phase 4; biometrics B1-B10 = Phase 5; nutrition N1-N11 = Phase 5 (after B3); messaging M1-M9 = Phase 6; bare "Phase A/B/D" always means a playbook sub-phase, never an SoT phase. Phase 5 priority elevated May 21 (BP diagnosis, §15). §12 = execution view; this section = scope/success-criteria authority.
 
 ### Phase 1 — Privacy / Security foundation
-- Components: LUKS (root + data); Tailscale + Tailnet Lock; Cloudflare Tunnel + CF Access; Vaultwarden + Authy + Shamir-split paper recovery; AdGuard DNS egress filtering; Falco + CrowdSec; restic encrypted backups to coliNAS; `lockdown.sh` travel posture; coliNAS storage finalized (mergerfs + SnapRAID); observability (ntfy + healthchecks.io + Uptime Kuma + Beszel + Scrutiny + ntopng); HA Companion app on Pixel (UPS coordination only); self-heal primitives (Autoheal, n8n container, alert->action templates).
+- Components: LUKS (root + data); Tailscale + Tailnet Lock; Cloudflare Tunnel + CF Access; Vaultwarden service deploy + Authy + Shamir-split paper recovery (ceremony done pre-hardware, §13); AdGuard DNS egress filtering; Falco + CrowdSec; restic encrypted backups to coliNAS; `lockdown.sh` travel posture; coliNAS storage finalized (mergerfs + SnapRAID); observability (ntfy + healthchecks.io + Uptime Kuma + Beszel + Scrutiny + ntopng); HA Companion app on Pixel (UPS coordination only; requires HA base onboarded in this phase); self-heal primitives (Autoheal, n8n container, alert->action templates).
 - Success: SSH via Tailscale; Falco alerts on tampering; nightly backups reach coliNAS; phone gets ntfy on every security event; `lockdown.sh` tested end-to-end; ntopng shows all device->destination flows.
 - Time 35-50h.
 - Output to user: invisible foundation, no user-facing apps; perimeter exists, nothing runs behind it yet.
 
 ### Phase 2 — AI brain + Plex/*arr + dependencies
-- Components: Ollama + Qwen3-14B + Open WebUI at `ai.thecol.in` (CF Access gated); LiteLLM (basic routing, structured for Phase 3 S3 rules); SearXNG (§3) + Open WebUI web search + mcp-searxng; Obsidian LiveSync (CouchDB) + mcp-obsidian; Plex + Sonarr/Radarr/Prowlarr/Bazarr/Lidarr/Recyclarr + Radarr-4K; qBittorrent (through gluetun) + SABnzbd via Proton VPN; indexers Newshosting/NZBgeek/DrunkenSlug; Overseerr + Tautulli (UI only) + Tdarr + Posterizarr; 40TB media migration from WD Passports (rsync); Plex Resilience (§6.2); mcp-plex, mcp-{sonarr,radarr,prowlarr,bazarr,lidarr,overseerr,qbittorrent,sabnzbd}; Obsidian notes convention (gideon/sessions/, incidents/, decisions/, runbooks/, journal/).
+- Components: Ollama + Qwen3-14B + Open WebUI at `ai.thecol.in` (CF Access gated); LiteLLM (basic routing, structured for Phase 3 S3 rules); SearXNG (§3) + Open WebUI web search + mcp-searxng; Obsidian LiveSync (CouchDB) + mcp-obsidian; Plex + Sonarr/Radarr/Prowlarr/Bazarr/Lidarr + Radarr-4K (TRaSH profiles via Notifiarr; no Recyclarr); qBittorrent + SABnzbd routed via Proton VPN at GT6 VPN Fusion (no gluetun); indexers Newshosting/NZBgeek/DrunkenSlug; Overseerr + Tautulli (UI only) + Tdarr (server on Gideon_AI; nodes on Gideon_Beast + Gideon_AI) + Posterizarr (after Kometa stable); 40TB media migration from WD Passports (rsync); Plex Resilience (§6.2); mcp-plex (Plex only), mcp-arr (Sonarr/Radarr/Lidarr/Prowlarr), mcp-{bazarr,overseerr,qbittorrent,sabnzbd}; Obsidian notes convention (gideon/sessions/, incidents/, decisions/, runbooks/, journal/).
 - Success: Plex serves roommate; *arr auto-downloads; Overseerr request -> *arr; "Hey Gideon, what's downloading?" answered by local LLM; AI reads/writes Obsidian; killed container auto-recovers (manufactured failure).
 - Time 25-35h.
 - Output to user: working media server + AI brain. **First "judge Gideon" milestone.**
@@ -48,7 +48,7 @@ Phase model · 1 Hardware inventory · 2 Network stack · 3 Software stack — G
 - Output to user: secure plumbing only, no user-facing apps; prerequisite for Phase 4-7 sensitive data.
 
 ### Phase 4 — Personal finance
-- Components: receipt pipeline (Phase D of `receipt-workflow-playbook.md`) — Gmail parser, Adobe backfill, Postgres receipts/transactions tables, Metabase dashboards (12 pre-spec'd), mcp-receipts; Firefly III (§6.4) — accounts, budgets, bills, forecasting, mcp-firefly (66 tools via fabianonetto) + Data Importer; n8n sync receipts -> Firefly; bank email alert parsing; `exports.thecol.in` webhook; restaurant capture (HA Companion tile + n8n + Google Places + Obsidian `places/restaurants/` auto-stub).
+- Components: receipt pipeline (sub-phases A-G of `receipt-workflow-playbook.md`; sub-phase D = Postgres + Metabase is the prerequisite for Phases 5-6) — Gmail parser, Adobe backfill, Postgres receipts/transactions tables, Metabase dashboards (12 pre-spec'd), mcp-receipts; Firefly III (§6.4) — accounts, budgets, bills, forecasting, mcp-firefly (66 tools via fabianonetto) + Data Importer; n8n sync receipts -> Firefly; bank email alert parsing; `exports.thecol.in` webhook; restaurant capture (HA Companion tile + n8n + Google Places + Obsidian `places/restaurants/` auto-stub).
 - Success: receipts auto-parsed from Gmail; Firefly running balances; budget burn-down dashboard; projection queries; monthly reconciliation chore documented in journal; restaurants captured via 10-15s phone workflow.
 - Time 18-26h (incl. restaurant capture +3-4h).
 - Output to user: full bookkeeping. **Second "judge Gideon" milestone.**
@@ -56,18 +56,18 @@ Phase model · 1 Hardware inventory · 2 Network stack · 3 Software stack — G
 ### Phase 5 — Health & wellness
 *Scope expanded May 2026 after BP diagnosis (hypertension automation, medication tracking, food/nutrition capture). **No longer deprioritized.***
 - Components:
-  - Pixel Watch + Fitbit (via `colinist@gmail.com` personal account, biometrics playbook §2) -> Google Fit/Health Connect -> `biometric_*` tables (S2/S3) per `biometrics-integration-playbook.md`.
+  - Pixel Watch + Fitbit (via `colinist@gmail.com` personal account, biometrics playbook §2) -> Google Fit/Health Connect -> `biometric_*` tables (S3 per §7.10/§7.11; `bp_readings`/`medication_log` also S3) per `biometrics-integration-playbook.md`.
   - Omron Evolv BP monitor -> Omron Connect -> Fit -> HC -> `bp_readings` (S3).
   - Medication: HA `input_boolean.bp_med_*` + n8n -> `medication_log` (S3), biometrics §B9; BP threshold alerts HA -> ntfy `gideon-alerts`, §B9.1.
   - mcp-biometrics extended with `bp_query`, `medication_query`, `hypertension_correlation`, `food_*`; hypertension dashboard (Metabase), §B10.
   - Food/nutrition per `nutrition-integration-playbook.md`: four input paths (Mealie cook-time, barcode/label OCR, receipt-extension, photo + VLM clarify) -> `food_log` (S2); OpenFoodFacts + USDA FoodData Central self-hosted mirrors on coliNAS; nightly rollup -> `biometric_daily.sodium_total`/`calories_consumed`/etc.; cross-domain joins to receipts/sleep/BP/medication.
   - Smart-scale deferred — manual weight entry.
 - Success: RHR/HRV/sleep score/activity flow nightly (Fitbit gap closed via colinist workaround, biometrics §2); BP auto-ingested from Omron with configurable-threshold ntfy; medication adherence in hypertension dashboard; food logged via at least Mealie + barcode, sodium rolling up to `biometric_daily`; trend queries via mcp-biometrics with phone-tap auth per §7.10; "BP vs prior-night sleep vs prior-day sodium vs same-day med adherence" returns a usable chart.
-- Time 22-32h (nutrition +14-18h, hypertension addendum +4-5h, BP/medication data model +1h).
+- Time 29-38h (biometrics baseline ~10-14h, hypertension addendum +4-5h, BP/medication data model +1h, nutrition +14-18h).
 - Output to user: clinical-grade tracking for an actual diagnosed condition. **Third "judge Gideon" milestone.**
 
 ### Phase 6 — Messaging & contacts
-- Components: messaging per `messaging-integration-playbook.md` (iMessage, SMS bridges); contacts table (homelab CRM, replaces Monica); mcp-messages + mcp-contacts; CardDAV via Radicale.
+- Components: messaging per `messaging-integration-playbook.md` (Synapse + mautrix WhatsApp and Google Messages SMS/RCS bridges, Whisper voice-note transcription; iMessage out of scope); contacts table (homelab CRM, replaces Monica); mcp-messages + mcp-contacts; CardDAV via Radicale.
 - Success: message history searchable; contacts canonical; "When did I last talk to X about Y?" answered. Time 10-15h.
 - Output to user: communication memory integrated.
 
@@ -77,7 +77,7 @@ Phase model · 1 Hardware inventory · 2 Network stack · 3 Software stack — G
 - Output to user: full smart home + printer + watch history.
 
 ### Phase 8 — Advanced polish (optional)
-- 4K curation workflow (if needed), registrar migration to Porkbun/Namecheap, performance tuning, anything uncovered. *Likely never built.* Time 5-10h or skipped.
+- 4K curation workflow (if needed), picture-to-3D (Tripo3D wrapper + §5.7.10 interlock), Pulsarr/Subgen, AI music curation (§3), registrar migration to Porkbun/Namecheap, performance tuning, anything uncovered. *Likely never built.* Time 5-10h or skipped.
 
 ### Cumulative estimate
 | Phase | Hours | Cumulative | Judge milestone? |
@@ -86,10 +86,10 @@ Phase model · 1 Hardware inventory · 2 Network stack · 3 Software stack — G
 | 2 | 25-35h | 60-85h | **YES — Plex + AI** |
 | 3 | 20-25h | 80-110h | No |
 | 4 | 18-26h | 98-136h | **YES — finance** |
-| 5 | 22-32h | 120-168h | **YES — health/BP** |
-| 6 | 10-15h | 130-183h | Messaging |
-| 7 | 10-20h | 140-203h | Smart home |
-| 8 | 5-10h | 145-213h | Optional |
+| 5 | 29-38h | 127-174h | **YES — health/BP** |
+| 6 | 10-15h | 137-189h | Messaging |
+| 7 | 10-20h | 147-209h | Smart home |
+| 8 | 5-10h | 152-219h | Optional |
 
 Elapsed: 6-12 months for full plan given international work travel; Phase 1 alone 2-3 months.
 
@@ -101,13 +101,13 @@ Elapsed: 6-12 months for full plan given international work travel; Phase 1 alon
 
 |Item|Cost|Where|Status|
 |---|---|---|---|
-|Gideon_AI — Minisforum AI X1 Pro-370 (64GB DDR5-5600 / 1TB NVMe, Ryzen AI 9 HX 370)|$1,509|store.minisforum.com|✅ Ordered|
-|4× Seagate Exos X20 ST20000NM002C 20TB Manufacturer Recertified|$2,120|ServerPartDeals|✅ Ordered|
-|coliNAS (UGREEN NASync DXP8800 Plus) 8-bay (i5-1235U, 8GB DDR5, dual 10GbE)|~$1,210|Amazon|✅ Ordered|
-|goCoax MA2500D MoCA 2.5 2-pack (2.5GbE Ethernet)|~$145|Amazon|✅ Ordered|
-|PPC/RiteAV MoCA PoE Filter (SNLP-1GCW)|$6.89|Amazon|✅ Ordered|
-|RG-6 coax cable 3-pack|~$12|Amazon|✅ Ordered|
-|Netgear MS305 5-port 2.5GbE unmanaged switch|~$100|Amazon|✅ Ordered|
+|Gideon_AI — Minisforum AI X1 Pro-370 (64GB DDR5-5600 / 1TB NVMe, Ryzen AI 9 HX 370)|$1,509|store.minisforum.com|✅ Purchased|
+|4× Seagate Exos X20 ST20000NM002C 20TB Manufacturer Recertified|$2,120|ServerPartDeals|✅ Purchased|
+|coliNAS (UGREEN NASync DXP8800 Plus) 8-bay (i5-1235U, 8GB DDR5, dual 10GbE)|~$1,210|Amazon|✅ Purchased|
+|goCoax MA2500D MoCA 2.5 2-pack (2.5GbE Ethernet)|~$145|Amazon|✅ Purchased|
+|PPC/RiteAV MoCA PoE Filter (SNLP-1GCW)|$6.89|Amazon|✅ Purchased|
+|RG-6 coax cable 3-pack|~$12|Amazon|✅ Purchased|
+|Netgear MS305 5-port 2.5GbE unmanaged switch|~$100|Amazon|✅ Purchased|
 
 ### Already owned
 - Gideon_Beast (NUC11 Beast Canyon) — specs in `gideon-BOM.md` §1
@@ -123,9 +123,9 @@ Elapsed: 6-12 months for full plan given international work travel; Phase 1 alon
 
 |Item|Approx. cost|Trigger|
 |---|---|---|
-|2× TP-Link Kasa smart plugs|$30-40|Before next international travel; out-of-band Gideon_AI/coliNAS power cycling|
+|2× TP-Link Kasa smart plugs|$30-40|Optional only (manual physical override); not a travel prerequisite, replaced by `lockdown.sh --hardlock` + trigger card (§7.5)|
 |Kapton tape|$6|Only if shucking 12TB WD Elements as cold spare|
-|5th Exos X20 cold spare|$530|Locked: buy when adding 5th data drive; deploy as 2nd parity (5+2) — see §4 Future expansion paths|
+|5th Exos X20 (becomes 2nd parity)|$530|Locked: buy as the next drive after the 4 launch drives; deploy as 2nd parity in slot 8 (3+2) before any 4th data drive; 5+2 is reached at the 7th drive — see §4 Future expansion paths|
 |coliNAS RAM upgrade 8GB → 64GB DDR5 SODIMM|$400-500+|Wait for DDR5 SODIMM prices to ease (AI-driven RAM crisis)|
 |WD external disposition|$0|Post-migration: shuck and add to array vs keep as cold backup|
 |DaVinci Resolve Studio license|$295 one-time|Only if regular video work — free covers ~95%|
@@ -154,7 +154,7 @@ Elapsed: 6-12 months for full plan given international work travel; Phase 1 alon
 │   │                                                ├── coliNAS (2.5GbE)     │
 │   │                                                ├── Gideon_AI (2.5GbE) │
 │   │                                                ├── Gideon_Beast (1GbE)       │
-│   │                                                └── 2× spare         │
+│   │                                                └── 1× spare         │
 │   │                                                                     │
 │   └── Wi-Fi 6 to phones, TVs, IoT in fiber-room area                    │
 │                                                                         │
@@ -190,8 +190,8 @@ Role: always-on backbone — user-facing services, *arr automation, small-model 
 
 ### Operating system + base
 - Debian 13 (Trixie, kernel 6.12) — required: HX 370 / Radeon 890M / MediaTek WiFi 7 need 6.12; Bookworm 6.1 lacks support. Server install, no physical GUI. Install: `PHASE1-INSTALL-RUNBOOK.md` + `gideon-phase0-setup.sh`.
-- Lean XFCE + TigerVNC (localhost-bound, via Tailscale/SSH tunnel) = §6 build surface.
-- systemd; UFW (deny incoming except SSH and Tailscale); fail2ban on SSH; unattended-upgrades (security); SSH key-only.
+- Lean XFCE + TigerVNC (localhost-bound, via Tailscale/SSH tunnel) = the Claude Code build surface (§7.6, §12.1); details in "Remote desktop layer" below.
+- systemd; UFW (deny incoming except SSH and Tailscale); fail2ban on SSH; unattended-upgrades (security); SSH key-only; service allows are added at deploy time (ufw base policy is Colin-only per §7.6): 32400/tcp Plex (WAN, paired with the GT6 port-32400 forward, see "Logical / data network"), 53 tcp+udp from 192.168.50.0/24 (AdGuard), 80/443 from 192.168.50.0/24 (Caddy; Caddy writes its allow-rules via its own config per §7.6, not via ufw commands).
 - BIOS: auto power-on after AC restore, WoL enabled. LUKS full-disk encryption on 1TB NVMe (required by §7).
 
 ### Container runtime + management
@@ -201,7 +201,7 @@ Role: always-on backbone — user-facing services, *arr automation, small-model 
 
 ### Networking layer
 - AdGuard Home (Docker) — LAN DNS sinkhole + resolver (via GT6 DHCP; router secondary 1.1.1.1); upstream Cloudflare DoH; local records `*.local.thecol.in`, `*.home`; per-client rules (you / roommate / IoT / guests); blocklists AdGuard DNS filter, AdAway, EasyPrivacy. Supersedes Pi-hole (locked May 2, 2026).
-- Tailscale (subnet router) + Magic DNS. cloudflared — Tunnel daemon, outbound only. ddclient — updates `home.thecol.in` via Cloudflare API.
+- Tailscale (subnet router) + Magic DNS. cloudflared — Tunnel daemon, outbound only. ddclient — updates the DNS-only Plex-origin record (hostname pending Colin decision; NOT the Homepage/HA hostname) via Cloudflare API.
 
 ### Reverse proxy + SSL
 - Caddy — internal proxy for `*.local.thecol.in` (Caddy vs Traefik still soft; Caddy is the lean pick); auto-cert via Cloudflare DNS-01.
@@ -211,7 +211,7 @@ Role: always-on backbone — user-facing services, *arr automation, small-model 
 
 ### Media stack
 - Plex Media Server — native install (NOT Docker); VAAPI transcoding on Radeon 890M; Plex Pass lifetime.
-  - Remote: port 32400 forwarded on GT6 → `home.thecol.in:32400`. NEVER proxied through Cloudflare (free-tier ToS §2.8 forbids proxied video).
+  - Remote: port 32400 forwarded on GT6 → `<plex-origin-host>:32400` (DNS-only, hostname pending Colin decision). NEVER proxied through Cloudflare (free-tier ToS §2.8 forbids proxied video).
   - Three libraries (locked May 2026): `Movies` (1080p, shared with friends/family); `Movies 4K` (4K HDR/Atmos, Colin's account only via Plex sharing — friends cannot see/browse/request; keeps remote 4K transcodes from melting the iGPU); `TV` (unified 1080p, no 4K TV library).
   - Colin's remote cap: "Original" at home, "8 Mbps 1080p" remote.
 - Jellyfin (Docker) — secondary server, primary AI-agent target; same three libraries via Watchstate from Plex; sharing also restricts 4K to Colin.
@@ -225,17 +225,17 @@ Role: always-on backbone — user-facing services, *arr automation, small-model 
 - Notifiarr Patron tier ($3 one-time) — TRaSH-Guides GUI sync REPLACES Recyclarr profile-sync (locked: running both conflicts); also notification hub. Recyclarr is OFF.
 - Overseerr — requests; 4K toggle for Colin only, routes to Radarr-4K; non-admins: "Auto-Approve 4K" + "Request 4K" disabled by default; both Radarrs wired as separate servers. Jellyseerr — Jellyfin equivalent, same 4K-toggle config.
 - Unpackerr (extracts RAR/7z/ZIP/ISO/FLAC+CUE); Decluttarr (stalled-queue cleanup; `TEST_RUN=true` first 1-2 weeks); FlareSolverr (Cloudflare bypass for indexers); cbr2cbz (RAR comics to CBZ for iOS).
-- Kometa — Plex collections + overlays (Phase 3.5; small starter config). Posterizarr — artwork (after Kometa stable).
+- Kometa — Plex collections + overlays (phase not yet assigned: no Phase 3.5 exists in the phase model at L30; user to choose placement; small starter config). Posterizarr — artwork (after Kometa stable).
 - Wizarr — invites grant `Movies` + `TV` only — never `Movies 4K` (locked; template excludes 4K).
 - Maintainerr (Plex) / Janitorr (Jellyfin) — cleanup; 2-week dry-run minimum before enabling actions.
-- Pulsarr — Plex watchlist -> Sonarr/Radarr (Phase 5.5, optional); routes to 1080p Radarr by default, 4K via curation below.
-- Subgen + Bazarr-Whisper — subs for content with none (Phase 5.5).
+- Pulsarr — Plex watchlist -> Sonarr/Radarr (Phase 8, optional); routes to 1080p Radarr by default, 4K via curation below.
+- Subgen + Bazarr-Whisper — subs for content with none (Phase 8, optional).
 
 ### 4K library curation (locked May 2026 — Movies only, TV is unified 1080p)
 Three layered methods populate `Movies 4K` (all land in `Movies-4K`, Wizarr-invisible to friends):
 1. Overseerr 4K toggle (primary) — request + flip toggle -> Radarr-4K (~3s per movie).
-1. AI curation via n8n + Qwen3-14B (Phase 7d, after AI brain + Tautulli history live) — nightly: Tautulli movies watched past 90 days at 1080p; Qwen3-14B scores genre, director, visual reputation (action/sci-fi/cinematography lean YES; dialogue-heavy dramas lean NO), mem0 rewatch history, IMDB/TMDB specs (HDR? Atmos?); 5 ranked candidates/week.
-   - Default: suggest, don't auto-fetch — ntfy `colin-decision-needed` with 5 candidates, tap-to-approve each.
+1. AI curation via n8n + Qwen3-14B (Phase 8, optional; after AI brain + Tautulli history live) — nightly: Tautulli movies watched past 90 days at 1080p; Qwen3-14B scores genre, director, visual reputation (action/sci-fi/cinematography lean YES; dialogue-heavy dramas lean NO), mem0 rewatch history, IMDB/TMDB specs (HDR? Atmos?); 5 ranked candidates/week.
+   - Default: suggest, don't auto-fetch — ntfy `gideon-approvals` with 5 candidates, tap-to-approve each.
    - Graduation (after 4 weeks of accurate suggestions): auto-fetch up to 3/week; weekly storage cap 200GB.
 1. Manual queue via Obsidian — `4k-wishlist.md`; n8n watches file, looks up TMDB ID, requests via Radarr-4K API.
 
@@ -250,8 +250,8 @@ Routing (§7.7): SABnzbd and qBittorrent are the ONLY components routed through 
 
 ### Music — acquisition (Docker)
 - Lidarr — via Prowlarr (Newshosting/NZBgeek/DrunkenSlug); falls back to qBittorrent (Proton-routed). Profile: AAC/V0/MP3 320 acceptable; FLAC preferred when readily available, not blocking.
-- Lidarr Last.fm Import List (built-in) — monitors albums from Last.fm "loved tracks" + top artists; foundation for Phase 7e behavioral track.
-- ytmusicapi (custom container) — reads YT Music via stored browser cookie, read-only (never write scope); n8n polls nightly for Liked Songs + "keep forever" lists; cookie in Vaultwarden, refreshed every 6-12 months; foundation for Phase 7e explicit track.
+- Lidarr Last.fm Import List (built-in) — monitors albums from Last.fm "loved tracks" + top artists; foundation for the Phase 8 behavioral track.
+- ytmusicapi (custom container) — reads YT Music via stored browser cookie, read-only (never write scope); n8n polls nightly for Liked Songs + "keep forever" lists; cookie in Vaultwarden, refreshed every 6-12 months; foundation for the Phase 8 explicit track.
 - No slskd / Soulseek (locked May 2026): needs persistent username visible to every peer; VPN doesn't fix it; conflicts with no-persistent-identity-to-peer-networks posture. Rare releases via Usenet + qBittorrent only; accepted loss.
 
 ### Music — library + playback
@@ -277,13 +277,13 @@ Routing (§7.7): SABnzbd and qBittorrent are the ONLY components routed through 
 ### Music — AI curation (Phase 7e, two tracks running in parallel)
 Track 1 — Behavioral (implicit): Last.fm scrobbles + quarterly YT Music Google Takeout backfill.
 - Lidarr's built-in Last.fm Import List (no custom code): pulls "loved tracks" + top-N artists on Lidarr's native schedule; albums covered are monitored automatically; set-and-forget.
-- n8n: repeat-listen tracks (>5 plays in 30 days) whose album isn't monitored -> ntfy `colin-decision-needed` "tap to add this album to Lidarr archive."
+- n8n: repeat-listen tracks (>5 plays in 30 days) whose album isn't monitored -> ntfy `gideon-approvals` "tap to add this album to Lidarr archive."
 
 Track 2 — Explicit (curated playlist sync): ytmusicapi polled nightly by n8n; allowlist `/opt/homelab/config/ytmusic-playlists.yml` — initial "Liked Songs" + playlists tagged "🎵backup" (config edit, not code). Per track:
 1. Resolve via MusicBrainz API to canonical artist + album
 1. Group by album; dedupe against current run + Lidarr monitored set
 1. High-confidence (>90%): push album to Lidarr as monitored; log to Postgres `music_curation_log`
-1. Ambiguous (singles vs album, deluxe, regional): ntfy `colin-decision-needed` with tap-to-pick options
+1. Ambiguous (singles vs album, deluxe, regional): ntfy `gideon-approvals` with tap-to-pick options
 1. No MB match (topic-channel/fan uploads, official-not-on-MB): Tube Archivist queue; archived as the source video at `/mnt/storage/media/YouTube/music/` rather than as canonical Lidarr tracks (preserves the version Colin loves)
 
 Shared:
@@ -320,7 +320,7 @@ Shared:
 *Locked May 2026. Build only if core Phase 2 lands with time to spare, else slips to Phase 3.* Adds VQA (Qwen3-14B is text-only); distinct from OCR (Paperless-ngx + OCRmyPDF) and Immich CLIP search.
 - Model: Qwen-VL 7B class (Qwen3-VL or Qwen2.5-VL); fallback Llama 3.2 Vision 11B.
 - Where: Gideon_AI APU runs 7B slowly (basic always-on use); Gideon_Beast RTX 3080 runs 7B-11B fast, on-demand only (wake + §5.7 preemption). Basic -> APU; heavy -> Beast when awake. LiteLLM routes image-bearing queries to the VLM endpoint.
-- Ceiling: decent at describe/classify/read-sign/basic VQA; will NOT match Claude on subtle visual reasoning. Required backend for nutrition Path D dish-photo logging (§6.6). Without it images go to cloud (home/document/family photos arguably S2/S3).
+- Ceiling: decent at describe/classify/read-sign/basic VQA; will NOT match Claude on subtle visual reasoning. Required backend for nutrition Path D dish-photo logging (§6.6). Without it, image-bearing S2/S3 content is not analyzed (nutrition Path D uses the manual form); images never go to Anthropic.
 - Build ~2-3h (model pull + Ollama config + LiteLLM rule).
 
 ### Productivity (Docker)
@@ -377,12 +377,12 @@ Workflow: sensitive docs (tax, medical, IDs, contracts) -> Paperless watch folde
 
 ### Monitoring + observability (Docker)
 - Homepage (gethomepage.dev) at `home.thecol.in` — YAML-config, single observability surface.
-- Uptime Kuma — availability, public status `status.thecol.in`. Beszel — CPU/RAM/disk, all 3 machines via agents. Scrutiny — S.M.A.R.T. (coliNAS drives, Beast NVMes). Loki + Promtail/Alloy — central logs. Dozzle — Docker logs.
-- ntfy.sh (self-hosted) — three tiers (topics: §6.1):
-  - Tier 1 (critical, wake-me-up): drive SMART pre-fail, RAID degraded, FS >95%, Gideon_AI offline, Plex/Jellyfin completely down, Falco CRITICAL -> ntfy with sound + Discord #alerts
-  - Tier 2 (important, hours): container restart loop, disk >85%, backup failed, cert <14d, VPN disconnected on download containers, Falco WARNING -> ntfy silent + persistent Uptime Kuma indicator
-  - Tier 3 (FYI, weekly digest): container update available, SMART attribute changed, routine backup ok, slow trends, retention purges, MCP scope grants -> weekly summary email only
-- Langfuse (Docker) at `langfuse.thecol.in` — LLM tracing/eval, self-hosted Postgres; instruments Reviewer (Haiku) + Fixer (Qwen3-14B) + LiteLLM proxy (explains why Reviewer approved a Tier B action). ClickHouse-acquired Jan 2026, mature.
+- Uptime Kuma — availability, admin UI at `status.thecol.in` (Cloudflare Access base scope; the only public status page is `plex-status.thecol.in`, §6.2). Beszel — CPU/RAM/disk, all 3 machines via agents. Scrutiny — S.M.A.R.T. (coliNAS drives, Beast NVMes). Loki + Grafana Alloy (log shipper; replaces Promtail) — central logs. Dozzle — Docker logs.
+- ntfy (self-hosted at ntfy.thecol.in; not the public ntfy.sh) — three alert tiers mapped onto the four §6.1 topics:
+  - Tier 1 (critical, wake-me-up): drive SMART pre-fail, RAID degraded, FS >95% (any filesystem) or >90% still full after the §6.2 disk-fill autoclean, Gideon_AI offline, Plex/Jellyfin completely down, Falco CRITICAL -> ntfy with sound (Discord fallback only if ntfy undelivered; non-S2/S3 content only)
+  - Tier 2 (important, hours): container restart loop, disk >85%, backup failed, cert <14d, VPN disconnected on download containers, Falco WARNING -> `gideon-alerts` (sound + push per §6.1; respond within hours) + persistent Uptime Kuma indicator
+  - Tier 3 (FYI, weekly digest): container update available, SMART attribute changed, routine backup ok, slow trends, retention purges, MCP scope grants -> `gideon-digest` weekly roll-up (Sunday 07:00, silent)
+- Langfuse (Docker) at `langfuse.thecol.in` — LLM tracing/eval, self-hosted Postgres; instruments Reviewer (Haiku) + Fixer (Qwen3-14B) + LiteLLM proxy (explains why Reviewer approved a Tier B action). ClickHouse-acquired Jan 2026, mature. S2/S3-tainted calls: trace metadata only (no prompt/response body); trace DB class S2 (local-only, never S4).
 
 ### Productivity (consolidated — supersedes Linkding/Readeck/ArchiveBox/Mealie-secondary)
 - Vaultwarden — Bitwarden-compatible; deploy early. NEVER exposed via MCP (locked, non-negotiable). Passkey provider for FIDO2/WebAuthn (§7.5).
@@ -390,8 +390,8 @@ Workflow: sensitive docs (tax, medical, IDs, contracts) -> Paperless watch folde
 - Mealie — recipes (locked; Tandoor not added); highest-accuracy §6.6 nutrition input (cook-time logging pulls per-serving nutrition).
 - Karakeep (Docker) at `karakeep.thecol.in` — replaces Linkding + Readeck + ArchiveBox; AI tagging via local Qwen3-14B embeddings; AGPL, Next.js + Postgres + Meilisearch; full-text search; JSON export.
 - Miniflux — RSS (kept; Karakeep doesn't replace RSS UX). Paperless-ngx — OCR archive (tax/medical/IDs/legal/journal); primary PDF intake.
-- Seafile — private cloud (supplements Google Drive). Syncthing (Docker) — p2p sync (Obsidian backup mirror to phone, Pixel photo intake before Immich). Immich — photos (locked; Ente/PhotoStructure not added).
-- AI organizer — watches `Seafile Inbox/`, Claude Haiku routes files.
+- Seafile — private cloud (supplements Google Drive). Syncthing (Docker) — p2p sync (Obsidian backup mirror to phone, Pixel photo intake before Immich). Immich — photos (tool locked; Ente/PhotoStructure not added; deployment timing open per the Photo strategy row in §15; Google Photos stays primary).
+- AI organizer — watches `Seafile Inbox/`, local Qwen3-14B routes files (Seafile Inbox can hold S3 documents; Anthropic never sees file contents).
 - Radicale (Docker) at `caldav.thecol.in` — CalDAV/CardDAV, ~50MB Python; syncs alongside Google Calendar via DAVx5 on Pixel; primary if leaving Google. Foundation for planned `mcp-calendar` (S2) and Phase 6 contacts table (homelab `contacts` table is the CRM — Monica cut May 2026, §15).
 - ActivityWatch cut May 2026: fragmented per-device data, dubious value (§15).
 
@@ -409,20 +409,20 @@ See Voice above (Wyoming Whisper/Piper cut May 2026, §15: Google Home → HA As
 - Kopia → Hetzner Storage Box (~$4/mo), own scheduler — different repo format, bug surface, provider; avoids all eggs in one B2 basket.
 - Scope: Vaultwarden DB + monthly export, Paperless docs, Seafile data, HA config, Obsidian vault, all Docker compose + .env, AdGuard config, n8n workflows + encryption key, Postgres dumps for receipts/messages/biometrics/Firefly/food (per playbooks + §6.4 + §6.6), Forgejo data + repos, Karakeep DB, Radicale data.
 - Restic key + Kopia key + Authy backup password + Vaultwarden master + n8n encryption key -> single recovery bundle, Shamir 2-of-3 per §7.5.
-- Restore drills: weekly random-file (systemd timer); quarterly full-tree; yearly cold restore from paper Shamir — cadence in §15.
+- Restore drills: weekly random-file (systemd timer); quarterly full-tree; yearly cold restore from paper Shamir (cadence defined here).
 
 ### Remote desktop layer (three methods, all on Gideon_AI)
-Base: XFCE (~300MB idle), LightDM auto-login for homelab user, TigerVNC on display `:1`. All three can run simultaneously; three because access contexts differ (client app vs tailnet-only vs browser-only).
+Base: XFCE (~300MB idle), no display manager (XFCE launched by vncserver@1.service for the install ADMIN_USER), TigerVNC on display `:1` (port 5901, localhost-bound). All three can run simultaneously; three because access contexts differ (client app vs tailnet-only vs browser-only).
 
 |Method|Client / device|Port / path|Use case|
 |---|---|---|---|
-|1. RustDesk (daily driver)|RustDesk client on Gideon_AI + Mac (M1 personal, M4 work where allowed), iPhone, Android, Windows, Linux|Self-hosted Docker relay on Gideon_AI; hbbs 21115-21119, hbbr 21117; `remote.thecol.in` (CF Tunnel for rendezvous; relay direct via Tailscale/LAN)|Best WAN performance; audio, clipboard, file transfer; zero data leaves your domain. Relay dies -> Method 2|
-|2. Tailscale + VNC (no-install fallback)|macOS Finder → Connect to Server → `vnc://minisforum.tail-net.ts.net`; iOS Jump Desktop / RealVNC Viewer; Linux Remmina / TigerVNC viewer|TigerVNC on Tailscale interface only (not LAN, not public)|When RustDesk broken/uninstallable; native Mac Screen Sharing. Slower over WAN, no audio, basic clipboard, no file transfer. Tailscale down -> Method 3|
+|1. RustDesk (daily driver)|RustDesk client on Gideon_AI + Mac (M1 personal, M4 work where allowed), iPhone, Android, Windows, Linux|Self-hosted Docker relay on Gideon_AI; hbbs 21115, 21116 (tcp+udp), 21118; hbbr 21117, 21119 (Tailscale/LAN only; no GT6 forward); `remote.thecol.in` (CF Tunnel for rendezvous; relay direct via Tailscale/LAN)|Best WAN performance; audio, clipboard, file transfer; zero data leaves your domain. Relay dies -> Method 2|
+|2. Tailscale + VNC (no-install fallback)|macOS Finder → Connect to Server → `vnc://localhost:5901 (after `ssh -L 5901:localhost:5901 <admin>@gideon-ai`)`; iOS Jump Desktop / RealVNC Viewer; Linux Remmina / TigerVNC viewer|TigerVNC bound to localhost only (-localhost yes), reached via SSH tunnel over Tailscale (not LAN, not public)|When RustDesk broken/uninstallable; native Mac Screen Sharing. Slower over WAN, no audio, basic clipboard, no file transfer. Tailscale down -> Method 3|
 |3. KasmVNC (browser-only)|Any browser|Docker on Gideon_AI, `desktop.thecol.in` behind Cloudflare Access (SSO + TOTP: email magic link / Google OAuth)|Work laptop (no installs beyond Claude Desktop/Code), hotel kiosks, friend's machines. Worst performance; dies if CF Tunnel down|
 
 XFCE apps: Bambu Studio (Flatpak, headless slicing without Mac), OrcaSlicer (Flatpak), Firefox, VS Code, Thunar, htop / btop / glances, all §5b user-specified apps, standard XFCE utilities.
 
-Hardening: VNC bound to Tailscale interface only (not 0.0.0.0); KasmVNC behind Cloudflare Access, never directly exposed; RustDesk relay uses encryption keys (not trust-on-first-use); all three require tailnet membership OR Cloudflare Access SSO — nothing publicly reachable without auth.
+Hardening: TigerVNC bound to localhost only (SSH tunnel over Tailscale; never 0.0.0.0); KasmVNC behind Cloudflare Access, never directly exposed; RustDesk relay uses encryption keys (not trust-on-first-use); all three require tailnet membership OR Cloudflare Access SSO — nothing publicly reachable without auth.
 
 -----
 
@@ -436,7 +436,7 @@ Hardening: VNC bound to Tailscale interface only (not 0.0.0.0); KasmVNC behind C
 
 - UGOS Pro (Debian-based). Stay on UGOS; TrueNAS Scale only if UGOS proves limiting (preserves drives, reformat boot SSD only).
 - Auto Power On after AC restore: enabled (default off; Control Panel → System → Power).
-- SSH key auth, root login disabled. Static IP on 2.5GbE (10GbE unused). Tailscale (UGOS app store or Docker fallback). TRIM weekly via `fstrim.timer`.
+- SSH key auth, root login disabled. Address 192.168.50.100 via GT6 DHCP reservation (BOM §3); one 10GbE port in use linking at 2.5GbE through the MS305; second port unused. Tailscale (UGOS app store or Docker fallback). TRIM weekly via `fstrim.timer`.
 - Used: file manager, SSH, Docker. Disabled: UGOS BitTorrent (qBit on Gideon_AI), UGOS photo app (Immich on Gideon_AI if deployed).
 
 ### Pre-deployment burn-in (mandatory before trusting drives)
@@ -447,7 +447,7 @@ Hardening: VNC bound to Tailscale interface only (not 0.0.0.0); KasmVNC behind C
 
 ### Storage architecture
 
-- Drives 1-3 (60TB raw): mergerfs pool, ext4 each. Drive 4 (20TB): SnapRAID parity, ext4. System SSD (128GB): UGOS + Docker volumes.
+- Slots 1-3 (60TB raw): mergerfs pool, ext4 each. Slot 7 (20TB, /dev/sdd): SnapRAID parity, ext4; slot 4 is an empty reserved data slot (gideon-BOM.md §2). System SSD (128GB): UGOS + Docker volumes.
 - M.2 NVMe ×2 (empty): future cache pool for Plex metadata + transcode buffer (deferred until pain).
 - ext4 everywhere (SnapRAID compat; no CoW needed).
 
@@ -459,7 +459,7 @@ Hardening: VNC bound to Tailscale interface only (not 0.0.0.0); KasmVNC behind C
 
 **SnapRAID:**
 
-- `/etc/snapraid.conf`; drive 4 protects drives 1-3.
+- `/etc/snapraid.conf`; the slot-7 parity drive protects the slot 1-3 data drives.
 - `snapraid-aio-script` (or `snapraid-runner`): nightly `snapraid sync`; weekly `snapraid scrub` (8% of array/run = full ~12 weeks).
 - Pre-sync abort if >500 deletions or >5000 changes (ransomware/accident guard).
 - Email/ntfy on completion + errors. Content files mirrored to multiple drives.
@@ -495,7 +495,7 @@ Hardening: VNC bound to Tailscale interface only (not 0.0.0.0); KasmVNC behind C
 
 ### NFS exports
 
-- `/mnt/storage/media` -> Gideon_AI + Gideon_Beast (same mount paths). `/mnt/storage/downloads`, `/mnt/storage/backups` -> Gideon_AI only. `/mnt/storage/seafile-data` -> Gideon_AI only (Seafile container reads it).
+- `/mnt/storage/media` -> Gideon_AI + Gideon_Beast (same mount paths). `/mnt/storage/downloads`, `/mnt/storage/backups` -> Gideon_AI only. `/mnt/storage/seafile-data` -> Gideon_AI only (Seafile container reads it). `/mnt/storage/nutrition` (read-only) -> Gideon_AI only (OpenFoodFacts/USDA mirrors, §6.6).
 - Client mount options: `nfsvers=4.2, hard, intr, rsize=1048576, wsize=1048576, _netdev, x-systemd.automount, x-systemd.idle-timeout=600`
 - User mapping: `anonuid=1000, anongid=1000` to match *arr PUID/PGID, OR NFSv4 idmapping on both ends.
 - `/etc/exports`: `no_subtree_check, async`.
@@ -528,7 +528,7 @@ Hardening: VNC bound to Tailscale interface only (not 0.0.0.0); KasmVNC behind C
 
 ### Light Docker services on coliNAS
 
-- Beszel agent -> Beszel server; Scrutiny agent -> Scrutiny server; Promtail/Alloy -> Loki (syslog + Docker logs); all on Gideon_AI.
+- Beszel agent -> Beszel server; Scrutiny agent -> Scrutiny server; Alloy -> Loki (syslog + Docker logs); all on Gideon_AI.
 - No heavy services (M.2 slots for hot caches). Phase 5 exception: OpenFoodFacts + USDA nutrition-DB mirrors (~42GB) on coliNAS, served over NFS (data files only) — see §6.6.
 
 ### Existing media library migration (Phase 2)
@@ -542,7 +542,7 @@ Hardening: VNC bound to Tailscale interface only (not 0.0.0.0); KasmVNC behind C
 5. Repeat for all 4 (~2-3 days background rsync per drive at USB 3.0).
 6. After full migration: initial `snapraid sync`, then first `snapraid scrub`.
 
-**Post-migration disposition (deferred; decide post-build based on comfort with parity-only protection):** A keep externals labeled in a drawer as cold backup; B shuck sealed 12TB WD Elements as 5th data drive (needs Kapton tape for 3.3V pin issue); C shuck multiple externals as extra data drives (big capacity boost, loses cold backup).
+**Post-migration disposition (deferred; decide post-build based on comfort with parity-only protection):** A keep externals labeled in a drawer as cold backup; B shuck sealed 12TB WD Elements as the next data drive (after the 2nd parity is in) (needs Kapton tape for 3.3V pin issue); C shuck multiple externals as extra data drives (big capacity boost, loses cold backup).
 
 ### Local snapshots
 
@@ -563,14 +563,14 @@ Hardening: VNC bound to Tailscale interface only (not 0.0.0.0); KasmVNC behind C
 
 |Expansion|When to add|Notes|
 |---|---|---|
-|**5th drive as 2nd parity** (2-parity SnapRAID)|When adding 5th drive (past 3 data drives)|**Locked trajectory: 3+1 → 5+2 → 6+2 final.** Trigger on capacity OR confidence, whichever first|
+|**5th drive as 2nd parity** (2-parity SnapRAID)|Next drive purchased (before any 4th data drive)|**Locked trajectory: 3+1 → 3+2 (5th drive) → 5+2 (7th drive) → 6+2 (8th drive, final).** Trigger on capacity OR confidence, whichever first|
 |Drives 6-8 (more 20TB Exos)|When >85% full on 5-drive array|Final: 6 data + 2 parity = 120TB usable, survives 2 simultaneous failures|
 |M.2 NVMe SSD cache pool|When Plex metadata thrashing or transcode buffer grows|Move `Cache/PhotoTranscoder` and `Media/localhost/*` first|
 |RAM upgrade 8GB → 64GB SODIMM|When DDR5 SODIMM prices ease (AI-driven RAM crisis)||
 |10GbE network upgrade|When Gideon_AI + Gideon_Beast both have 10GbE NICs and a 10GbE switch is justified||
 |TrueNAS Scale migration|Only if UGOS proves limiting; preserves drives, reformat boot SSD||
 
-**URE math:** Exos X20 spec 1 URE per 10^15 bits; 20TB drive read = 1.6×10^14 bits = ~14% URE probability per drive. 1-parity rebuild reading 3 surviving data drives = ~36% chance of ≥1 URE (file-level loss with SnapRAID, not whole-array). 2-parity recovers it from the second parity stripe. **2-parity is the locked target by 5 data drives.**
+**URE math:** Exos X20 spec 1 URE per 10^15 bits; 20TB drive read = 1.6×10^14 bits = ~14% URE probability per drive. 1-parity rebuild reading 3 surviving data drives = ~36% chance of ≥1 URE (file-level loss with SnapRAID, not whole-array). 2-parity recovers it from the second parity stripe. **2-parity is the locked target before the 4th data drive.**
 
 -----
 
@@ -593,7 +593,7 @@ Hardening: VNC bound to Tailscale interface only (not 0.0.0.0); KasmVNC behind C
 ### Networking
 
 - Tailscale (full mesh, joins on boot); NFS client mounts coliNAS at same paths as Gideon_AI (`/mnt/storage/media`, etc.); SSH server (key-based via Tailscale).
-- Beszel agent -> Gideon_AI; Scrutiny agent (NVMe S.M.A.R.T.); Promtail/Alloy -> Loki on Gideon_AI.
+- Beszel agent -> Gideon_AI; Scrutiny agent (NVMe S.M.A.R.T.); Alloy -> Loki on Gideon_AI.
 
 ### Gaming
 
@@ -657,8 +657,8 @@ Streaming: Sunshine + Moonlight primary, Steam Remote Play / Link fallback. NVEN
 ### 5.7.1 Detection signals (priority order)
 
 1. **GameMode hook** — Bazzite ships `gamemoded`; Steam, Lutris, Heroic integrate natively. `/etc/gamemode.d/gideon-suspend.sh` fires on game start, matching resume on end. ~0ms latency.
-1. **Steam Remote Play probe** — poll `ss -tunlp | grep -E '2703[1-7]'` every 5s. Active listener on UDP 27036-27037 = streaming up; sets `mode=streaming` (stricter than `mode=gaming`).
-1. **nvidia-smi poller** — 30s cron: `nvidia-smi --query-compute-apps=pid,process_name --format=csv` and `nvidia-smi --query-gpu=encoder.stats.sessionCount --format=csv`. Non-Gideon GPU process or NVENC session -> busy flag `reason=other` (catches Bambu Studio, Blender, DaVinci, OBS).
+1. **Steam Remote Play probe** — poll `ss -tunlp | grep -E '2703[67]'` every 5s. Active listener on UDP 27036-27037 = streaming up; sets `mode=streaming` (stricter than `mode=gaming`).
+1. **nvidia-smi poller** — 30s systemd timer (OnUnitActiveSec=30s; cron cannot do sub-minute): `nvidia-smi --query-compute-apps=pid,process_name --format=csv` and `nvidia-smi --query-gpu=encoder.stats.sessionCount --format=csv`. Non-Gideon GPU process or NVENC session -> busy flag `reason=other` (catches Bambu Studio, Blender, DaVinci, OBS).
 1. **Interactive session check** — `loginctl` idle <5min -> don't *start* new heavy GPU jobs (lighter than full preemption).
 1. **Manual override** — HA dashboard button + ntfy command set busy flag for a fixed window (RDP, troubleshooting, "leave it alone for 2h").
 
@@ -715,7 +715,7 @@ Do not re-pitch:
 
 Contended resources (policy pauses Tdarr/Whisper):
 
-- **NVENC:** RTX 3080 (Ampere GA10x) has one NVENC unit; streaming uses it continuously at 50–60 Mbps; Tdarr HEVC shares silicon, degrading both. Pause Tdarr; never concurrent NVENC.
+- **NVENC:** RTX 3080 (Ampere GA10x) has one NVENC unit; streaming uses it continuously at 50–80 Mbps; Tdarr HEVC shares silicon, degrading both. Pause Tdarr; never concurrent NVENC.
 - **Beast 1GbE NIC:** stream outbound 50–80 Mbps continuous; Tdarr pulling 4K source over NFS saturates inbound -> TCP buffer pressure, UDP jitter. Pause Tdarr pull jobs.
 - **CPU:** GameMode sets governor `performance` and renices game; Whisper/Tdarr CPU work causes frame jitter. Pause both.
 - Stream path: Beast (1GbE) → 2.5GbE switch → MoCA → GT6 → WiFi → Shield. Wireless leg not Gideon's to manage; responsibility ends at Beast's NIC.
@@ -763,7 +763,7 @@ n8n orchestrator (deterministic flow control, NOT an agent)
         ↓
    Approve / Reject / Escalate
         ↓
-   If approve → execute via MCP tools (mcp-docker, mcp-ssh, mcp-systemd)
+   If approve → execute via MCP tools (mcp-docker via socket-proxy; mcp-ssh / mcp-systemd NOT built until specified in §6 MCP coverage)
         ↓
    Wait 5 min → verify fix worked
         ↓
@@ -780,7 +780,7 @@ n8n orchestrator (deterministic flow control, NOT an agent)
 - **Cost circuit breakers** (hard caps; system pauses, manual reset): $0.50 per incident · $5 per day · $30 per month.
 - **Loop prevention:** 1 retry max per incident; per-service cooldown (no Sonarr auto-fix twice within 30 min); per-fix-type cooldown (no container restart twice within 5 min); alert storm detector >5 alerts in 5 min -> pause, escalate.
 - **Kill switches:** (1) manual `~/homelab/scripts/kill-self-healing.sh` (touches flag file n8n checks); (2) automatic: excessive escalation count; (3) cost: daily/monthly cap.
-- **Learning loop:** every action writes a structured Obsidian note, used as context for future incidents. Daily summary 7am via ntfy + Obsidian regardless of activity (silence hides broken auto-remediation).
+- **Learning loop:** every action writes a structured Obsidian note, used as context for future incidents. Daily summary 07:00 to `gideon-digest` + Obsidian regardless of activity (silence hides broken auto-remediation).
 - **Rollout:** wk 1 shadow mode (Fixer/Reviewer run on real alerts, n8n logs proposed fixes only); wk 2 Tier A only, manual approval per incident; wk 3 Tier A autonomous, Tier B proposal-only; wk 4+ final, kill switches armed. Test with controlled failures (stop Karakeep, corrupt a Plex DB symlink).
 
 ### 6.1 Baseline service robustness + notification topology (locked May 2026)
@@ -792,7 +792,7 @@ Deterministic baseline handles the routine 95% of failures with no LLM in the pa
 - **`restart: unless-stopped`** on every Docker container — non-negotiable.
 - **Healthchecks** on every service with a sane endpoint (Plex `/identity`, Sonarr `/api/v3/system/status`, etc.): 3 consecutive failures -> Docker restart.
 - **NFS as systemd automount** (not hard mount): `/mnt/storage/media` etc. automount on access, unmount after idle, auto-remount if export drops; survives coliNAS reboots.
-- **Monthly maintenance window** (calendar block set by Colin): Homepage / Beszel / Scrutiny / ntfy backlog, apply pending Diun-noticed updates, Restic restore drill, confirm backups.
+- **Monthly maintenance window** (calendar block set by Colin): Homepage / Beszel / Scrutiny / ntfy backlog, apply pending Diun-noticed updates, confirm latest Restic restore-drill result (cadence: §3 Backup).
 - **AI brain spend guards:** cloud LLM caps at LiteLLM router (separate from §6.5 breakers). Default $5/day, $30/month, Tier 2 ntfy at 70%, hard halt at 100% until manual reset.
 - **Lockdown:** every baseline check and notification stream honors `~/homelab/.lockdown` (§7.5); lockdown freezes auto-recovery, not observability.
 
@@ -802,18 +802,18 @@ Deterministic baseline handles the routine 95% of failures with no LLM in the pa
 |---|---|---|
 |`gideon-alerts`|Real alerts incl. heartbeat-missed. Tier 1/2 only.|**Sound + push**|
 |`gideon-incidents`|Live commentary during active fires (self-healing in flight, suspend/resume notices)|Silent, pull-to-view|
-|`gideon-digest`|Weekly Sunday 7am roll-up: Tier A handled, retention purges, routine backups, AI brain spend, drive scrub results|Silent|
-|`gideon-approvals`|Non-sensitive approval queue: destructive-op confirmations, 3D-job soft interlock (§5.7.10), self-heal confirmations, capability check-ins (§7.11). Actionable decisions, distinct from `gideon-alerts` (things wrong)|**Sound + push**|
+|`gideon-digest`|Weekly Sunday 7am roll-up: Tier A handled, retention purges, routine backups, AI brain spend, drive scrub results; plus unconditional daily 07:00 posts: self-heal daily summary (§6.5) and Uptime Kuma probe-of-probes heartbeat (§7.9)|Silent|
+|`gideon-approvals`|Approval queue (non-sensitive items: watch or phone tap; S3 egress grants §7.10 also post here but are phone + biometric only): destructive-op confirmations, 3D-job soft interlock (§5.7.10), self-heal confirmations, S2 capability check-ins (§7.11; S3 check-ins are phone-only). Actionable decisions, distinct from `gideon-alerts` (things wrong)|**Sound + push**|
 
 **External watchman (dead-man's-switch):** Gideon_AI pings `healthchecks.io` (free tier) hourly from cron. Pings stop -> healthchecks.io fires `gideon-alerts` ntfy "Gideon heartbeat missed" (catches total failure when internal observability is down). Check-in URL ping only; no data leaves.
 
 **Network-layer monitoring (substrate for §7.12 cloud-exception policy):** AdGuard DNS query logging (every query, every device); ntopng on Gideon_AI (flow-level device → destination graphs); Router (GT6) flow logging where supported; Falco + CrowdSec (host-level; catches Gideon → third-party API calls, e.g. Ring API via HA). Policy (§7.12): all traffic monitored regardless of cloud-exception status.
 
-**Approval-surface tiering (locked May 2026):** ntfy bridges to paired Pixel Watch 3 over Wear OS. Watch taps non-sensitive approvals but cannot do biometric re-auth, so it is NOT a valid surface for S3 egress grants.
+**Approval-surface tiering (locked May 2026):** ntfy bridges to paired Pixel Watch (generation TBD, BOM §5) over Wear OS. Watch taps non-sensitive approvals but cannot do biometric re-auth, so it is NOT a valid surface for S3 egress grants.
 
 | Tier | Topics | Approval surface | Auth |
 |------|--------|------------------|------|
-| Non-sensitive | `gideon-approvals` (destructive-op confirmations, 3D-job interlock, self-heal confirmations, capability check-ins) | Pixel Watch 3 OR phone — ntfy `http` action buttons | Tap only |
+| Non-sensitive | `gideon-approvals` (destructive-op confirmations, 3D-job interlock, self-heal confirmations, capability check-ins) | Pixel Watch OR phone — ntfy `http` action buttons | Tap only |
 | S3 egress (§7.10) | S3 grant requests | Phone ONLY | Biometric (Pixel face unlock / Vaultwarden passkey) |
 
 Watch may *display* a pending S3 grant; approve is phone + biometric. Verify Wear OS action-button rendering during build (bridged-notification buttons can collapse depending on OS version) — verify-don't-trust.
@@ -870,9 +870,9 @@ Every fast-path action writes incident note `gideon/incidents/YYYY-MM-DD-plex-<s
 
 Memory (mem0, Obsidian vaults, Postgres S2/S3 row state) has same tiered governance/logging/digest as self-healing. §7.4 governs retention TTLs.
 
-**Two stages:** Phase 1 substrate (Obsidian + mcp-obsidian + folder convention) = reactive memory from day one; Phase 3 formal automation (mem0 + nightly promotion + content classifier) on top.
+**Two stages:** Stage 1 substrate (Obsidian + mcp-obsidian + folder convention, delivered in Phase 2) = reactive memory; Stage 2 formal automation (delivered in Phase 3) (mem0 + nightly promotion + content classifier) on top.
 
-#### Phase 1 — Reactive memory (day-one)
+#### Stage 1 — Reactive memory (Phase 2 deliverable)
 
 - **Mechanism:** Obsidian LiveSync (CouchDB) on Gideon_AI + mcp-obsidian (AI read/write) + structured-notes convention.
 
@@ -889,13 +889,13 @@ gideon/
 **Bootstrap path:**
 
 - Pre-Gideon_AI chunks (vendor signups, identity ceremony, OS install): local Obsidian vault on Mac, iCloud-sync'd, manual summaries.
-- LiveSync up on Gideon_AI (Phase 1 foundation): migrate to CouchDB.
+- LiveSync up on Gideon_AI (Phase 2): migrate to CouchDB.
 - AI brain up (end Phase 2): mcp-obsidian online; Claude Code writes session summaries automatically.
 - Result: reactive (ask -> AI searches vault); NOT proactive until Phase 3.
 
 **Note hygiene:** never paste credentials into notes (reference as `<PROTON_VPN_USER>`; real values in Vaultwarden only); weekly gitleaks scan over vault as Tier 2 self-heal task, findings -> `gideon-alerts`; vault on LUKS volume + LiveSync behind CF Access (locked in §7).
 
-#### Phase 3 — Formal automation
+#### Stage 2 — Formal automation (Phase 3)
 
 **Vault topology:**
 
@@ -915,7 +915,7 @@ gideon/
 
 **Retrieval order: `gideon-vault` → `mem0` → `Postgres`** (authoritative → recent context → raw rows).
 
-**Promotion (mem0 → gideon-vault):** nightly n8n workflow promotes when ANY of: reference count ≥3 (surfaced in 3+ separate LLM conversations); explicit `permanent` tag (Gideon at creation, or Colin on review); category ∈ `{medical, family, long-term-preference, security-event}`. Target `gideon-vault/Knowledge about Colin/<topic>.md`; mem0 entry gets backlink, TTL becomes irrelevant.
+**Promotion (mem0 → gideon-vault):** nightly n8n workflow promotes when ANY of: reference count ≥3 (surfaced in 3+ separate LLM conversations); explicit `permanent` tag (Gideon at creation, or Colin on review); category ∈ `{long-term-preference, security-event}`; medical/family promotion only after S2/S3 filter and Colin decision (see §7.10). Target `gideon-vault/Knowledge about Colin/<topic>.md`; mem0 entry gets backlink, TTL becomes irrelevant.
 
 **Graph linking and naming:**
 
@@ -948,7 +948,7 @@ gideon/
 
 ### 6.4 Personal finance manager (Firefly III) (locked May 14, 2026)
 
-Phase 4 component layered on receipt pipeline (Phase D of `receipt-workflow-playbook.md`). Receipts table canonical for events; Firefly = bookkeeping layer (accounts, balances, budgets, bills, forecasting, manual-edit UI). Why: receipts lack balance / budget / net worth / Dec 31 checking; Metabase is read-only.
+Phase 4 component layered on receipt pipeline (sub-phases A-G of `receipt-workflow-playbook.md`). Receipts table canonical for events; Firefly = bookkeeping layer (accounts, balances, budgets, bills, forecasting, manual-edit UI). Why: receipts lack balance / budget / net worth / Dec 31 checking; Metabase is read-only.
 
 **Cuts (do not re-pitch):** Maybe Finance (repo archived 2025, dead), Actual Budget (envelope-only, too narrow), GnuCash/Beancount (desktop or plain-text, wrong shape).
 
@@ -1013,7 +1013,7 @@ Hosted via Cloudflare Workers MCP gateway, single OAuth boundary via Cloudflare 
 
 **Tier 1 — Off-the-shelf, configure only:**
 
-- niavasha/plex-mcp-server — bundled Plex + Sonarr + Radarr + Trakt
+- niavasha/plex-mcp-server — bundled Plex + Sonarr + Radarr + Trakt (use for Plex only; *arr go through mcp-arr)
 - HA native MCP (built-in 2025.2+) for runtime control
 - homeassistant-ai/ha-mcp for config-as-code (runs alongside native)
 - schwarztim/bambu-mcp — 25 tools, MQTT+FTPS+X.509
@@ -1030,9 +1030,9 @@ Hosted via Cloudflare Workers MCP gateway, single OAuth boundary via Cloudflare 
 - Smart home / 3D: Spoolman, OctoEverywhere
 - Network/observability/infra: AdGuard Home, Crowdsec, Uptime Kuma, Beszel, Scrutiny, Docker control (via socket-proxy), Restic, n8n, Diun (read-only), Tailscale, ntfy
 - **Sensitive-domain wrappers (per playbooks):** mcp-receipts, mcp-messages, mcp-biometrics (extended with §6.6 nutrition/`food_*` tools), mcp-calendar (when added), mcp-media-history (when added)
-- **Obsidian vault:** `cyanheads/obsidian-mcp-server` — canonical full-vault wrapper, read/write, emits `x-data-class: S4`; used by local Qwen3-14B and Anthropic.
+- **Obsidian vault:** `cyanheads/obsidian-mcp-server` — canonical full-vault wrapper, read/write, emits `x-data-class: S4`; used by local Qwen3-14B and Anthropic. Wrapper path deny-list (proposed): gideon/health/**, incidents/bp/**. Per-instance class: gideon-vault S4; colin-vault class undecided (S2 proposed, needs Colin decision). §6.3 lists colin-vault as instance #2 of the same wrapper package, so the emitted class must be stated per instance.
 - **S4-reserved zone:** `Vault/AI-Shared/` dormant partition for possible future third model (§7.1/§7.2); its `mcp-obsidian-shared` wrapper is **not built** (an MCP reachable by nothing is pure attack surface); build only when a third model is greenlit and access parameters defined.
-- Image-to-3D: Tripo3D API wrapper (Phase 6+, after main build)
+- Image-to-3D: Tripo3D API wrapper (Phase 8, optional, after main build)
 
 **Tier 3 — Intentionally NOT built:**
 
@@ -1082,9 +1082,9 @@ Every Postgres table and Paperless-ngx tag has one class:
 |Class|Examples|Routing|Default scope on work laptop|Default retention|
 |---|---|---|---|---|
 |**S1 — Credential**|Vaultwarden DB, API keys in `.env`|NEVER in AI context (Tier 3)|Never accessible|N/A — managed externally|
-|**S2 — Sensitive personal**|`messages`, `message_attachments`, `biometric_*`, `food_log`, `food_clarification`, `calendar_events`, future `medical_*`, `legal_*`|Local-only LiteLLM (no cloud escalation)|Default-deny via scope|Per-table TTL; see §7.4|
-|**S3 — Sensitive financial / behavioral**|`receipts`, `transactions`, `bp_readings`, `medication_log`, `media_history` (Plex/Tautulli watch history), Paperless-ngx tags `tax`, `medical`, `legal`|Local-only LiteLLM|Default-deny via scope|Indefinite (tax/audit) for receipts; 5y for media_history|
-|**S4 — General**|Media library metadata, *arr databases, public Linkding bookmarks, Mealie recipes, `food_cache` + public food-DB mirrors, system logs|Cloud-eligible (currently: Anthropic + local)|Base scope|Indefinite|
+|**S2 — Sensitive personal**|`messages`, `message_attachments`, `food_log`, `food_clarification`, `calendar_events`, future `medical_*`, `legal_*`|Local-only LiteLLM (no cloud escalation)|Default-deny via scope|Per-table TTL; see §7.4|
+|**S3 — Sensitive financial / behavioral**|`receipts`, `transactions`, `bp_readings`, `medication_log`, `biometric_*` tables (daily, workouts, sleep, timeseries), `media_history` (Plex/Tautulli watch history), Paperless-ngx tags `tax`, `medical`, `legal`|Local-only LiteLLM|Default-deny via scope|Indefinite (tax/audit) for receipts; 5y for media_history|
+|**S4 — General**|Media library metadata, *arr databases, public Karakeep bookmarks, Mealie recipes, `food_cache` + public food-DB mirrors, system logs|Cloud-eligible (currently: Anthropic + local)|Base scope|Indefinite|
 |**S4-reserved — restricted-model zone**|`Vault/AI-Shared/` Obsidian subtree. **Empty / dormant.**|Gideon-internal only; NOT cloud-eligible|Base scope|User-managed; no auto-purge|
 
 - In doubt, classify higher; demotion needs explicit edit here.
@@ -1167,10 +1167,10 @@ Every S2/S3 table has a TTL; rows past it auto-purge unless tagged `keep`. **TTL
 |Self-healing|Obsidian Self-Healing Log|**5 years**|Pattern analysis|
 |MCP audit|`mcp_audit`|**2 years**|Grants, routing, tool calls|
 |Voice notes (others)|`message_attachments.transcript` from incoming voice notes|**2 years**, same as outgoing|Fairness to senders|
-|S4-reserved zone|`Vault/AI-Shared/`|**No auto-purge — user-managed**|Dormant (§7.1); when active: Forgejo-versioned via Obsidian Git, weekly digest reports growth|
+|S4-reserved zone|`Vault/AI-Shared/`|**No auto-purge — user-managed**|Dormant (§7.1); when active: Forgejo-versioned (hourly auto-commit, as for colin-vault), weekly digest reports growth|
 
 - Each TTL table: `created_at` index + `keep` boolean (default false).
-- Nightly n8n purge SQL per table; counts to `retention_audit`; Tier 3 weekly digest summarizes rows purged per domain (silence = broken retention).
+- Nightly n8n purge SQL per table; counts to `retention_audit`; Tier 3 weekly digest summarizes rows purged per domain (silence = broken retention). (`retention_audit` table lives in the receipts DB; DDL in receipt-workflow-playbook.md §F.6.)
 - Right-to-delete procedures (per playbooks) reuse the same SQL.
 - TTLs err long (loss irreversible, `keep` cheap); adjust after a year.
 
@@ -1187,7 +1187,7 @@ Everything assumes `colin@thecol.in` is uncompromised (Tailnet, CF Access SSO, s
 - **Authy:** backup password 40-char random, never reused, printed-only; Multi-Device **disabled** (Pixel-only); backup phone (older Pixel, home, charged, offline) seeded with same Authy account; breached July 2024 (33M phone numbers): never reuse the number as 2FA channel elsewhere, rotate if so.
 - **Vaultwarden master (weakest link):** 6+ word diceware, never typed on work laptop, only in head + sealed paper in safe; argon2id `memory=512MB, iterations=4, parallelism=2`; 2FA = Authy TOTP (forced); monthly export, separate passphrase, to `/mnt/storage/backups/vaultwarden-export/`, replicated to B2 via Restic.
 - **Recovery floor:** recovery codes + Vaultwarden master + Authy backup password + Restic key + n8n encryption key in one bundle, **Shamir-split 2-of-3** via `ssss-split -t 2 -n 3`: share 1 fireproof safe at home; share 2 sealed envelope with family member out of state; share 3 bank safe deposit box. `~/homelab/RECOVERY.md` documents the scheme but is not canonical; the paper is.
-- Cloudflare Registrar lock (5-7 day transfer delay), DNSSEC at registrar, CAA pinning Let's Encrypt to your account ID (`accounturi=`).
+- Registrar transfer lock at the current registrar (Google Workspace/GoDaddy; re-apply after the §15 migration), DNSSEC (signing in Cloudflare DNS, DS record at registrar), CAA pinning Let's Encrypt to your account ID (`accounturi=`).
 - CF account-level FIDO2 via Vaultwarden passkey; CF Audit Logs to R2 with object lock; CF Access session expiry 12h sensitive scopes, 7d base.
 - Personal phone Tailscale app uses biometric unlock.
 - **Tailnet Lock enabled** (signing nodes Gideon_AI + Gideon_Beast; disablement secrets printed, Shamir-split with bundle); mutually exclusive with Tailscale Device Approval; chosen for cryptographic guarantees (locked).
@@ -1196,7 +1196,7 @@ Everything assumes `colin@thecol.in` is uncompromised (Tailnet, CF Access SSO, s
 - Google Workspace (`colin@thecol.in`): Advanced Protection Program; Vaultwarden passkey as 2FA; SMS recovery disabled globally.
 
 **Panic button:** `~/homelab/scripts/lockdown.sh` (any Tailnet device), in order:
-1. Sets flag file `~/homelab/.lockdown` (and Cloudflare KV `LOCKDOWN_KV=true`); every MCP wrapper checks per request, returns 503.
+1. Sets flag file `~/homelab/.lockdown` (claude-user path `/home/claude/homelab/.lockdown`) and Cloudflare KV namespace `LOCKDOWN_KV`, key `lockdown` = `1`; every MCP wrapper checks per request, returns 503.
 1. Revokes all CF Access sessions via Cloudflare API.
 1. Pauses LiteLLM (503 to all clients).
 1. Pauses all n8n workflows.
@@ -1205,7 +1205,7 @@ Everything assumes `colin@thecol.in` is uncompromised (Tailnet, CF Access SSO, s
 1. Logs to `mcp_audit` and Obsidian.
 
 - **Hardlock:** `lockdown.sh --hardlock` also runs `systemctl poweroff` on Gideon_AI and `wol-shutdown` on Gideon_Beast; UPS holds line power, systems stay off until manually rebooted. Replaces the deferred Kasa smart-plug requirement.
-- **Lockdown trigger card** (travel): printed hex code -> Cloudflare Worker (no auth, single-use HMAC-validated) -> sets `LOCKDOWN_KV=true` and `HARDLOCK=true`; no phone/app/traceable session. Rotate per trip; record one-time codes in recovery bundle.
+- **Lockdown trigger card** (travel): printed hex code -> Cloudflare Worker (no auth, single-use HMAC-validated) -> sets `LOCKDOWN_KV` key `lockdown` = `1` and the hardlock marker `HARDLOCK=true` (hardlock KV key: open spec item); no phone/app/traceable session. Rotate per trip; record one-time codes in recovery bundle.
 - Recovery is manual: flip flag back, regenerate compromised credentials, audit the lockdown window.
 
 ### 7.6 Build-phase trust model for Claude Code
@@ -1263,7 +1263,7 @@ Implementation: `build-kit-playbook.md`.
 - **Plex.tv**: watch-history sync, Plex Pass, telemetry (cross-device resume, Plexamp).
 - **YT Music + Google ecosystem**: listening history correlated with Workspace/Pixel/Maps; bounded, doesn't intersect on-prem S1/S2/S3.
 - **Last.fm**: scrobbling feeds AI taste signal; doesn't touch *arr/downloads/on-prem zone.
-- **Cloudflare** (Tunnel, Access, Workers, R2, Registrar metadata) per §9; **Tailscale hosted control plane** (device-coordination metadata) with Tailnet Lock per §7.5.
+- **Cloudflare** (Tunnel, Access, Workers, R2, DNS zone metadata) per §9; **Tailscale hosted control plane** (device-coordination metadata) with Tailnet Lock per §7.5.
 - **Anthropic API**: S4 only per §7.2.
 - **Pixel + Health Connect** per biometrics playbook; **Fitbit (colinist@gmail.com) + Omron Connect + Nutritionix**: Phase 5 cloud dependencies; body data flows to Fitbit/Omron by design (local Postgres canonical), Nutritionix sees food names only; monitored per §7.12.
 - **GT6 router defaults**: convenience-prioritized; revisit if ASUS cloud features become a problem.
@@ -1291,7 +1291,7 @@ Residual risks accepted:
 
 ### 7.9 API and identity-perimeter health checks
 
-Locked: **every external dependency the AI brain or auth perimeter relies on is probed continuously by Uptime Kuma; cadence matches blast radius. Silent failure is not acceptable for any chokepoint.** Threats: revoked API key, changed CF Access JWKs, dropped Tailscale exit node, silent MCP Worker 5xx. 6-hour-or-better visibility is the floor.
+Locked: **every external dependency the AI brain or auth perimeter relies on is probed continuously by Uptime Kuma; cadence matches blast radius. Silent failure is not acceptable for any chokepoint.** Threats: revoked API key, changed CF Access JWKs, dropped Tailscale subnet router, silent MCP Worker 5xx. 6-hour-or-better visibility is the floor.
 
 **Probe table (locked May 2026):**
 
@@ -1301,7 +1301,7 @@ Locked: **every external dependency the AI brain or auth perimeter relies on is 
 |CF Access JWKs endpoint|15 min|Tier 1 — kills all MCP auth|HTTP 200 + JSON parse|
 |Each MCP Worker `/healthz`|5 min|Tier 2 — one wrapper down|HTTP 200|
 |Anthropic API|6 hr|Tier 2 — local still works|`GET /v1/models` (free, 0 tokens)|
-|Tailscale exit node|5 min|Tier 1 — remote access dead|`tailscale status` parse|
+|Tailscale subnet router|5 min|Tier 1 — remote access dead|`tailscale status` parse|
 |Cloudflare Tunnel|5 min|Tier 1 — work-laptop access dead|`cloudflared tunnel info`|
 |Postgres (local)|1 min|Tier 1 — all MCPs degrade|TCP + `SELECT 1`|
 |Ollama (local + remote on Beast)|1 min|Tier 2 — Reviewer can still run|HTTP 200 on `/api/tags`|
@@ -1313,7 +1313,7 @@ Locked: **every external dependency the AI brain or auth perimeter relies on is 
 - **Budget alerting** (`/v1/models` proves key validity, not budget): Anthropic Console alert at cap (recommend $30/mo, mirroring self-healing circuit breaker), email -> Gmail filter `from:noreply@anthropic.com subject:budget` -> ntfy Tier 2; Langfuse daily spend threshold alert -> ntfy Tier 2.
 - **Probe-of-probes:** Uptime Kuma can fail; cron on Gideon_AI sends `"uptime-kuma alive: $(curl -s http://uptime-kuma:3001/api/status-page/heartbeat/main | jq .total)"` to ntfy `gideon-digest` at 0700 daily, unconditionally. Missing digest = Tier 1 mental alert.
 - **Logging:** every probe state change (UP->DOWN / DOWN->UP) to `mcp_audit`: event type `probe_state_change`, probe name, prior state, new state, duration in prior state. Quarterly review surfaces patterns (e.g. "Anthropic API flapped 4 times, all 0200-0400 UTC — known maintenance window, not actionable").
-- **Implementation files** (Forgejo; staged from May 4 design session; deploy during Phase 4.5): `/opt/homelab/uptime-kuma/probes.yaml` (probe definitions); `/opt/homelab/uptime-kuma/mcp-registry.yaml` (wrapper inventory for template expansion); `/opt/homelab/scripts/bootstrap-uptime-kuma.py` (idempotent reconciler, `uptime-kuma-api-v2`); `/opt/homelab/scripts/uptime-kuma-heartbeat.sh` (daily probe-of-probes cron).
+- **Implementation files** (Forgejo; staged from May 4 design session; bootstrap in Phase 1 with Uptime Kuma; each later phase adds its probes as its endpoints deploy): `/opt/homelab/uptime-kuma/probes.yaml` (probe definitions); `/opt/homelab/uptime-kuma/mcp-registry.yaml` (wrapper inventory for template expansion); `/opt/homelab/scripts/bootstrap-uptime-kuma.py` (idempotent reconciler, `uptime-kuma-api-v2`); `/opt/homelab/scripts/uptime-kuma-heartbeat.sh` (daily probe-of-probes cron).
 
 ### 7.10 S3 egress requires per-call user auth
 
@@ -1323,12 +1323,12 @@ Locked: **every external dependency the AI brain or auth perimeter relies on is 
 - The 403 triggers ntfy push to `gideon-approvals` (tool name, parameters, initiating context).
 - Approve -> token valid for that single call within ~60s; retry succeeds; token consumed.
 - No session windows, no bulk approvals, no "good for this conversation." Auto-deny on 5-minute timeout.
-- **Applies to all S3 MCPs:** mcp-firefly, mcp-receipts, mcp-biometrics (BP/medication/nutrition-BP tools), mcp-messages, mcp-media-history, mcp-listening-history, mcp-tautulli (watch history), `exports.thecol.in` webhook.
+- **Applies to all S3 MCPs plus mcp-messages (S2 data, explicitly grant-gated):** mcp-firefly, mcp-receipts, mcp-biometrics (BP/medication/nutrition-BP tools), mcp-messages, mcp-media-history, mcp-listening-history, mcp-tautulli (watch history), `exports.thecol.in` webhook.
 - **Does NOT apply to:** internal n8n pipeline movement (receipts -> Firefly sync, biometric ingestion -> HA automation, food_log rollup -> biometric_daily, etc.); UI access via Cloudflare Access (`firefly.thecol.in`, `metabase.thecol.in`, Paperless, HA dashboards; browsing own data isn't egress); backup encryption + transfer to coliNAS; ntfy notifications carrying S3 content (phone inside perimeter); nutrition-database lookups (OpenFoodFacts / USDA / Nutritionix: food names, not user data, §6.6).
 - **Non-retentive:** approved-grant data is for the immediate response only; memory subsystem (§6.3) MUST filter S3 from any vault promotion however it arrived (MCP, paste, OCR, RAG); S3 never persists into long-term AI memory.
 - **Phone-tap strength:** high-stakes grants (`firefly:write`, `mcp-messages:write`) require biometric re-auth (Pixel face unlock minimum; Vaultwarden passkey for write ops), else theater against "phone left unlocked at a coffee shop."
-- **Phone only for S3:** S3 grants must NOT be approvable from Pixel Watch 3 (no biometric re-auth); watch may display pending grant, approve on phone. Non-sensitive approvals (destructive-op confirmations, 3D-job interlock, capability check-ins) are watch-tappable, see §6.1.
-- **Audit:** every grant attempt (approved or denied) logged to `mcp_audit` (§7.6); weekly digest review in `gideon-digest`; anomalous denied calls trigger Tier 2 alerts.
+- **Phone only for S3:** S3 grants must NOT be approvable from the Pixel Watch (no biometric re-auth); watch may display pending grant, approve on phone. Non-sensitive approvals (destructive-op confirmations, 3D-job interlock, S2 capability check-ins) are watch-tappable; S3 check-ins phone-only, see §6.1.
+- **Audit:** every grant attempt (approved or denied) logged to `mcp_audit` (§7.10; retention §7.4); weekly digest review in `gideon-digest`; anomalous denied calls trigger Tier 2 alerts.
 - **Friction accepted:** every Claude-mediated financial/medical/biometric query = a phone tap (20 queries = 20 taps; queries wait if phone is charging); alternative is opening the UI directly.
 
 ### 7.11 Quarterly check-in for personal-data capabilities
@@ -1336,7 +1336,7 @@ Locked: **every external dependency the AI brain or auth perimeter relies on is 
 (Locked May 14, 2026. Pairs with §7.10.) ANY ongoing capability touching personal data (S2 or S3 per §7.1) needs user re-confirmation at least every 90 days. 90 days is the floor; per-capability cadences can be shorter (biometrics 60d, bank parser 30d), never longer. A missed window **auto-disables** the capability until reconfirmed.
 
 **Covered:**
-- MCPs reading personal data: mcp-firefly, mcp-receipts, mcp-biometrics (incl. BP/medication/nutrition), mcp-messages, mcp-tautulli, mcp-paperless, mcp-immich, mcp-obsidian (when reading colin-vault), mcp-radicale (calendar/contacts), mcp-mealie, mcp-linkding, mcp-karakeep, mcp-miniflux, mcp-contacts
+- MCPs reading personal data: mcp-firefly, mcp-receipts, mcp-biometrics (incl. BP/medication/nutrition), mcp-messages, mcp-tautulli, mcp-paperless, mcp-immich, mcp-obsidian (when reading colin-vault), mcp-mealie, mcp-karakeep, mcp-miniflux, mcp-contacts
 - n8n ingestion workflows: receipt parser, bank alert parser, biometric ingest, BP/medication ingest, food-log ingest, messaging bridge ingest
 - Personal-data Postgres, CouchDB, SQLite stores (when accessed by automated tooling); HA automation rules reading personal-data streams; standing Cloudflare Access policies for personal-data subdomains; ALL voice transcript stores (Whisper outputs)
 - `colinist@gmail.com` Fitbit account (audit unfamiliar connected apps per biometrics §B8.9)
@@ -1345,7 +1345,7 @@ Locked: **every external dependency the AI brain or auth perimeter relies on is 
 
 **Mechanics:**
 - `personal_data_capabilities` Postgres table tracks `last_confirmed_at` + `interval_days` per row; n8n daily cron checks approaching expiry.
-- 7-day warning to `gideon-alerts` ("renews in 7 days: mcp-firefly, mcp-biometrics — tap to extend or let lapse"); 4-week visibility via Sunday `gideon-digest` ("renewals coming in next 30 days").
+- 7-day warning (tap to extend) to `gideon-approvals`, with a one-line notice to `gideon-alerts` at expiry only ("renews in 7 days: mcp-firefly, mcp-biometrics — tap to extend or let lapse"); 4-week visibility via Sunday `gideon-digest` ("renewals coming in next 30 days").
 - At expiry: auto-disable (Worker returns 503, n8n workflow paused, etc.) + alert to `gideon-alerts`; reconfirm via phone tap -> `last_confirmed_at` reset.
 - **S3** (financial/medical/biometric): individual phone tap each, no batching. **S2** (calendar, contacts, notes, photos, nutrition, etc.): batchable via Sunday digest ("Approve these 7 for another 90 days, tap once").
 - **Vacation-mode caveat:** auto-disable cascade during long travel (phone buried a week) is a real failure mode; mitigations: visible 30-day calendar in `gideon-digest`; 14-day vacation pause that itself requires a phone-tap reset to enable. Pause design is an open item (§15).
@@ -1379,7 +1379,7 @@ EXCEPTIONS, not the rule: future smart-home additions get hard pushback; ask "wo
 
 |Device|Setting|Where to configure|
 |---|---|---|
-|Gideon_AI|Power On after AC|BIOS → Power → After Power Failure → Power On|
+|Gideon_AI|Power On after AC|BIOS → Advanced → ACPI / Power → Restore on AC Power Loss → Power On (see PHASE1-INSTALL-RUNBOOK.md §3; labels vary by BIOS version)|
 |coliNAS|Auto Power On|UGOS → Control Panel → System → Power|
 |Gideon_Beast|Power On after AC|BIOS → Power → After Power Failure → Power On|
 |GT6 router|Always on (default)|No config|
@@ -1392,7 +1392,7 @@ WoL enabled on Gideon_AI, Gideon_Beast, coliNAS.
 
 - APC Back-UPS Pro BR1500MS2 — 1500VA / 900W pure sine wave; USB to Gideon_AI, apcupsd monitors battery state
 - Shutdown at ~20% battery (coliNAS via SSH); runtime ~150W average load: 40-60 min before trigger. See `thecolinsourceoftruth.md` §4 (Power management).
-- **Battery-backed:** Gideon_AI (P1, clean shutdown); coliNAS (P1, array integrity); GT6 router (keeps Tailscale exit alive); AT&T gateway (else network dies); GTC6 mesh node (in-room network)
+- **Battery-backed:** Gideon_AI (priority 1, clean shutdown); coliNAS (priority 1, array integrity); GT6 router (keeps the LAN path to Gideon_AI's Tailscale subnet router alive); AT&T gateway (else network dies); GTC6 mesh node (in-room network)
 - **Surge-only:** Netgear switch (battery if outlets allow); MoCA adapter; Bambu printer (paused print fine to abort/resume)
 - **NOT on UPS:** Gideon_Beast (sleeps when idle)
 
@@ -1401,11 +1401,11 @@ WoL enabled on Gideon_AI, Gideon_Beast, coliNAS.
 ```
 [Beszel agents on coliNAS + Gideon_Beast] ─┐
                               ├─→ Beszel server (Gideon_AI) ─→ Web UI on Homepage
-[Uptime Kuma probes per §7.9] ─→ ntfy three-tier ─→ phone + Discord
+[Uptime Kuma probes per §7.9] ─→ ntfy three-tier ─→ phone (+ Discord fallback, non-S2/S3 only)
                               ─→ mcp_audit on probe state change
                               ─→ daily 0700 heartbeat (silence detector)
 [Scrutiny agents on coliNAS+Gideon_Beast] ─┤
-[Promtail/Alloy on all 3] ────┴─→ Loki (Gideon_AI) ─→ repair agent context
+[Alloy on all 3] ────┴─→ Loki (Gideon_AI) ─→ repair agent context
 [Docker logs] ──────────────────→ Dozzle (Gideon_AI) web UI
 [n8n workflow runs] ────────────→ Obsidian Self-Healing Log + ntfy daily summary 7am
 [Retention purges] ─────────────→ retention_audit table + ntfy weekly digest
@@ -1418,7 +1418,7 @@ WoL enabled on Gideon_AI, Gideon_Beast, coliNAS.
 - **Hotel travel (TBD):** confirm GL.iNet / Google TV / Tailscale config
 - **Work laptop (no install permissions):** Cloudflare Tunnel + Access on `*.thecol.in`, SSO via email magic link or Google; **sensitive scopes default-denied per §7.3**
 - **Roommate:** LAN-only at home (Plex, Jellyfin); traveling: Plex native remote access, direct (port 32400)
-- **Out-of-band fallback (deferred):** TP-Link Kasa smart plugs on Gideon_AI + coliNAS power inputs for hard power-cycle when SSH unreachable; also pre-travel kill switch (§7.6)
+- **Out-of-band fallback (optional, deprioritized):** TP-Link Kasa smart plugs on Gideon_AI + coliNAS power inputs for hard power-cycle when SSH unreachable; manual physical override only; pre-travel kill switch is `lockdown.sh --hardlock` + trigger card (§7.5)
 
 ### Self-healing layer (covered in §6 above)
 
@@ -1426,15 +1426,15 @@ WoL enabled on Gideon_AI, Gideon_Beast, coliNAS.
 
 ```
 Critical configs (Vaultwarden, HA, Obsidian, Paperless, Seafile, n8n, AdGuard)
-    ├─→ Local snapshot on coliNAS (rsnapshot/btrbk)
+    ├─→ Local Restic repo on coliNAS (rsnapshot covers coliNAS-resident data only, §4)
     └─→ Encrypted offsite to Backblaze B2 (Restic + autorestic)
 
 Postgres dumps (receipts, messages, biometrics, bp_readings, medication_log, food_log, Firefly)
-    ├─→ Local snapshot on coliNAS
+    ├─→ Local Restic repo on coliNAS
     └─→ Encrypted offsite to Backblaze B2
 
 Synapse + mautrix data + voice-note files (per messaging playbook)
-    ├─→ Local snapshot on coliNAS
+    ├─→ Local Restic repo on coliNAS
     └─→ Encrypted offsite to Backblaze B2
 
 Media library (Movies/TV/Music/Comics/Books)
@@ -1455,7 +1455,7 @@ WD externals (existing media library)
 1. coliNAS boots, mounts drives, exports NFS (~2 min)
 1. Gideon_AI boots, Docker starts, NFS mounts attach, containers start (~3-5 min)
 1. Gideon_Beast stays asleep unless WoL'd (manual or automated)
-1. Total ~5-7 minutes; Uptime Kuma sends "service restored"
+1. Total ~6-8 minutes; Uptime Kuma sends "service restored"
 
 -----
 
@@ -1466,7 +1466,7 @@ WD externals (existing media library)
 |DNS|authoritative `thecol.in` zone (already configured)|
 |Cloudflare Tunnel|Outbound-only egress from Gideon_AI; no inbound ports on GT6 (except 32400 for Plex)|
 |Cloudflare Access (Zero Trust free tier)|SSO + TOTP/FIDO2 gate in front of every `*.thecol.in` service for work laptop|
-|Cloudflare Workers|Hosts MCP gateway + ~25 custom MCP wrappers + scope-grant helper|
+|Cloudflare Workers|Hosts MCP gateway + ~40+ custom MCP wrappers (Tier 2 Workers inventory) + scope-grant helper|
 |Cloudflare Workers Bouncer (Crowdsec)|IP reputation drops at edge before Access OAuth|
 |Anthropic's official Cloudflare MCP|Claude manages CF resources directly|
 
@@ -1474,8 +1474,8 @@ WD externals (existing media library)
 
 - Team domain `thecol` → Access login `thecol.cloudflareaccess.com`
 - Login: One-Time PIN to email + Google or GitHub backup IdP + **Vaultwarden passkey (FIDO2/WebAuthn) as strong second factor, Authy TOTP where passkeys unsupported** (§7.5; no hardware key)
-- Tunnel name: `thecol-in-tunnel` (or `thecol-in` — pick one and stick with it)
-- Workers Paid ($5/mo) implicitly required: free tier caps 100k requests/day, exceeded by Crowdsec bouncer + 25 MCPs
+- Tunnel name: `thecol-in-tunnel` (locked)
+- Workers Paid ($5/mo) implicitly required: free tier caps 100k requests/day, exceeded by Crowdsec bouncer + 40+ MCPs
 
 -----
 
@@ -1486,29 +1486,35 @@ WD externals (existing media library)
 ### Public (no Access gate, app handles its own auth)
 
 - `request.thecol.in` → Overseerr (friends/family requests)
+- `plex-status.thecol.in` -> Uptime Kuma public read-only status page via Cloudflare Tunnel (§6.2); no auth, no write capability
 
 ### Cloudflare Access — base scope (you only, Vaultwarden passkey OR Authy TOTP per §7.5)
 
 |Category|Subdomains|
 |---|---|
-|Productivity|`vault`, `notes`, `recipes` (Mealie), `karakeep` (replaces links/read/archive), `rss` (Miniflux), `cloud` (Seafile), `paperless`, `books` (Calibre), `kavita`, `caldav` (Radicale), `syncthing`, `firefly` (§6.4)|
+|Productivity|`notes`, `recipes` (Mealie), `karakeep` (replaces links/read/archive), `rss` (Miniflux), `cloud` (Seafile), `paperless`, `books` (Calibre), `kavita`, `caldav` (Radicale), `firefly` (§6.4)|
 |Smart home / AI|`home` (HA), `ai` (Open WebUI), `langfuse` (LLM observability)|
-|Observability|`status` (Uptime Kuma), Beszel + Scrutiny dashboards, `plex-status` (public, §6.2)|
+|Observability|`status` (Uptime Kuma admin UI), Beszel + Scrutiny dashboards, `metabase`, `pdf` (Stirling-PDF; Access placement assumed); `decisions` deferred, not built|
 |*arr UIs|`sonarr`, `radarr`, `radarr-4k`, `lidarr`, `bazarr`, `bazarr-4k`, `prowlarr`, `mylar3`, `tautulli`, `sab`, `qbit`, `tdarr`|
-|Infra|`n8n`, `ntfy`, `desktop` (KasmVNC), `adguard`, `git` (Forgejo)|
+|Infra|`n8n`, `desktop` (KasmVNC), `adguard`, `git` (Forgejo)|
+|Tunnel, not Access-gated|`remote` (RustDesk rendezvous via CF Tunnel, §8 remote layer; Access would gate that protocol; Access/no-Access choice to be confirmed by Colin)|
 
 ### Cloudflare Access — sensitive scope required (§7.3)
 
 |Subdomain|Required scope|Notes|
 |---|---|---|
 |`mcp-receipts.thecol.in`|`receipts:read`|Receipt + transaction MCP wrapper|
+|`mcp-firefly.thecol.in`|`firefly:read` / `firefly:write` (+ §7.10 per-call grant)|Firefly III MCP wrapper (§6.4)|
+|`exports.thecol.in`|base Access + §7.10 per-call grant|n8n XLSX/CSV export webhook (receipt-workflow-playbook.md)|
 |`mcp-messages.thecol.in`|`messages:read`|Messaging MCP wrapper|
 |`mcp-biometrics.thecol.in`|`biometrics:read` (+ `medical:read`)|Health/fitness + BP/medication + nutrition (§6.6); medical/BP tools need `medical:read` + §7.10 per-call grant|
 |`chat.thecol.in`|Tailnet-only (no CF)|Synapse Element web; never via CF|
 |`scope-grant.thecol.in`|Tailnet-only (no CF)|Issues short-lived scope upgrades|
-|`lockdown.thecol.in`|One-time HMAC code (no CF Access)|Public Worker triggers `LOCKDOWN_KV` flag; HMAC code IS the auth; printed travel cards (§7.5)|
+|`lockdown.thecol.in`|One-time HMAC code (no CF Access)|Public Worker sets `LOCKDOWN_KV` key `lockdown` = `1`; HMAC code IS the auth; printed travel cards (§7.5)|
+|`approve.thecol.in`|One-time HMAC token (no CF Access)|Public Worker, ntfy approve/reject/escalate callbacks (orchestration-playbook.md); tokens expire after 24h or first use|
 |`mcp-calendar.thecol.in` (future)|`calendar:read`|Radicale-backed|
 |`mcp-media-history.thecol.in` (future)|`media_history:read`|Tautulli/Plex history|
+|`biometrics.thecol.in`|base Access (optional tile, biometrics-integration-playbook.md)|optional, not built|
 
 ### Cloudflare Access — service tokens (machine-to-machine, for Claude on work laptop)
 
@@ -1520,6 +1526,7 @@ WD externals (existing media library)
 - **Bambu printer touchscreen, SSH, NFS, raw Docker socket** — Tailscale only
 - **Synapse `chat.thecol.in`**, **`scope-grant.thecol.in`** — Tailscale-only A record (proxy OFF)
 - **`syncthing.thecol.in`** — Tailscale-only (own crypto; CF proxy adds nothing)
+- **`vault.thecol.in`**, **`ntfy.thecol.in`** — Tailscale-only A record (proxy OFF); Access would redirect non-browser clients (Bitwarden, ntfy apps, curl senders) and Access login depends on a Vaultwarden passkey; on-box scripts call ntfy at its internal/tailnet address (alternative: service-token bypass policy for ntfy; Colin to choose)
 
 -----
 
@@ -1550,7 +1557,7 @@ Notifiarr fires webhook → ntfy → phone notification "TV episode added"
 ```
 Plex app on phone/TV/browser
         ↓
-plex.tv tells app: server is at home.thecol.in:32400
+plex.tv tells app: server is at <plex-origin-host>:32400 (DNS-only, hostname pending Colin decision)
         ↓
 Direct connection to GT6 → port 32400 forwarded → Gideon_AI Plex
         ↓
@@ -1653,7 +1660,7 @@ n8n executes via mcp-docker (socket-proxy with EXEC=0 still allows stop/start)
         ↓
 Wait 5 min → Uptime Kuma probe → success → write Obsidian note → done
         ↓
-ntfy Tier 2 notification: "Sonarr auto-fixed (DB lock cleared). 0.003 USD spent"
+ntfy `gideon-incidents` (silent): "Sonarr auto-fixed (DB lock cleared). 0.003 USD spent" (failed verify or exhausted retry escalates to `gideon-alerts` Tier 2)
 ```
 
 ### Lockdown flow (panic button per §7.5)
@@ -1669,7 +1676,7 @@ Script revokes all CF Access sessions via API
         ↓
 Script pauses LiteLLM, n8n, Synapse, mautrix bridges
         ↓
-Tier 1 ntfy alert sent to phone + Discord
+Tier 1 ntfy alert sent to phone (+ Discord fallback)
         ↓
 Event logged to mcp_audit + Obsidian Self-Healing Log
         ↓
@@ -1715,18 +1722,18 @@ Mechanics: `orchestration-playbook.md`. Allowlist + reviewer scripts: `build-kit
 
 |Phase|You-time|Agent-time|Wall-clock-bound|Parallelism notes|
 |---|---|---|---|---|
-|**1 — Privacy/Security foundation**|~5-6h|~14-20h|drive burn-in (done)|security components fan out 3-4 wide after serial LUKS / Tailscale / Tailnet-Lock base|
-|**2 — AI brain + Plex/*arr**|~3-4h|~20-28h|**WD 40TB rsync 6-12 days**; model pulls hours|*arr + ~8 MCP wrappers fan out; AI brain serializes before MCPs|
+|**1 — Privacy/Security foundation**|~5-6h|~30-44h|drive burn-in (done)|security components fan out 3-4 wide after serial LUKS / Tailscale / Tailnet-Lock base|
+|**2 — AI brain + Plex/*arr**|~3-4h|~20-28h|**WD 40TB rsync 8-12 days**; model pulls hours|*arr + ~8 MCP wrappers fan out; AI brain serializes before MCPs|
 |**3 — Sensitive-data infra**|~2h|~16-22h|—|memory classifier + S3 egress Worker + quarterly-check-in cron largely independent|
 |**4 — Personal finance**|~3h|~14-22h|Adobe backfill + bank-alert backlog|receipt parsers + 12 Metabase dashboards + Firefly fan out|
-|**5 — Health & wellness**|~2-3h|~14-24h|Health Connect + Fitbit Takeout backfill|biometrics + BP/medication + nutrition pipelines; Mealie/barcode + hypertension dashboard fan out (scope grew May 21)|
+|**5 — Health & wellness**|~2-3h|~26-36h|Health Connect + Fitbit Takeout backfill|biometrics + BP/medication + nutrition pipelines; Mealie/barcode + hypertension dashboard fan out (scope grew May 21)|
 |**6 — Messaging & contacts**|~2h|~8-12h|per-bridge one-shot pairing|bridges fan out after Synapse base|
 |**7 — Smart home**|~2h|~8-16h|—|HA integrations fan out|
 |**8 — Advanced polish (optional)**|~1h or skipped|~4-8h or skipped|4-week curation observation if built|—|
 
-You-time examples: **P1** Debian + LUKS passphrase, BIOS, build-kit install, vendor signups, Authy + Vaultwarden + Shamir ceremonies, Tailnet Lock signing. **P2** Plex first-run (claim + Movies / Movies-4K / TV / Music libraries + 4K-only sharing rule), download-client API keys, Anthropic API key. **P4** Adobe one-time export, per-bank Gmail alert rules, Firefly first-run, HA restaurant-capture tile. **P5** colinist@gmail.com + Fitbit + Omron Connect + Nutritionix signups, Pixel Watch + Omron BP pairing, doctor-threshold confirmation.
+P1..P5 = Phase 1..5. You-time examples: **P1** Debian + LUKS passphrase, BIOS, build-kit install, vendor signups, Authy + Vaultwarden + Shamir ceremonies, Tailnet Lock signing. **P2** Plex first-run (claim + Movies / Movies-4K / TV / Music libraries + 4K-only sharing rule), download-client API keys, Anthropic API key. **P4** Adobe one-time export, per-bank Gmail alert rules, Firefly first-run, HA restaurant-capture tile. **P5** colinist@gmail.com + Fitbit + Omron Connect + Nutritionix signups, Pixel Watch + Omron BP pairing, doctor-threshold confirmation.
 
-**Totals:** ~20-22h you-time (only true constraint); ~95-150h agent-time (never critical path); ~3-4 weeks background wall-clock, concentrated in Phase 2 media migration + dry-run / self-healing observation.
+**Totals:** ~20-22h you-time (only true constraint); ~125-190h agent-time (never critical path); ~3-4 weeks background wall-clock, concentrated in Phase 2 media migration + dry-run / self-healing observation.
 
 **Critical path:** you-time slots + wall-clock gates, **not** agent-time; budget from ~20h + Phase 2 migration. Phase 1-2 MVP (Plex + AI brain) ~2-4 months of weekends; full 8 phases 6-12 months given international travel.
 
@@ -1751,7 +1758,7 @@ Phase 1 batch — Cowork drives the forms, Colin types cards + 2FA (orchestratio
 1. Notifiarr Patron $3
 1. Tailscale account + phone install (with biometric unlock)
 1. Cloudflare API token (Zone:Read, DNS:Edit, scoped to thecol.in)
-1. ntfy.sh account or Discord webhook for alerts
+1. Discord webhook (fallback alert channel only; ntfy is self-hosted, no ntfy.sh account; store URL in Vaultwarden)
 1. Backblaze B2 account for Restic backups
 1. Hetzner Storage Box for Kopia parallel backup (~$4/mo)
 1. Last.fm account (free) — music taste-signal feed; username needn't be anonymized (outside protected zone, §7.7)
@@ -1772,10 +1779,10 @@ Phase 1 batch — Cowork drives the forms, Colin types cards + 2FA (orchestratio
 1. **Authy Multi-Device disabled** (Settings → Multi-device → Off)
 1. **Backup phone seeded** (older Pixel, home, charged but offline) with same Authy account
 1. **Vaultwarden master password** (6+ word diceware); print sealed copy for safe
-1. **Recovery codes collected**: Google Workspace, Cloudflare, GitHub, Anthropic Console, Backblaze B2, Hetzner, registrar (Cloudflare Registrar), any existing FIDO2-enrolled accounts
+1. **Recovery codes collected**: Google Workspace, Cloudflare, GitHub, Anthropic Console, Backblaze B2, Hetzner, registrar (Google Workspace/GoDaddy), any existing FIDO2-enrolled accounts
 1. **Shamir-split recovery bundle:** `ssss-split -t 2 -n 3` of (Authy backup password + Vaultwarden master + Restic key + Kopia key + n8n encryption key + all recovery codes); distribute to home safe, family member out of state, bank safe deposit box
 1. **`~/homelab/RECOVERY.md`** documents the scheme (paper is canonical)
-1. **Cloudflare Registrar lock + DNSSEC + CAA records** for `thecol.in`
+1. **Registrar lock (Google Workspace/GoDaddy) + DNSSEC (DS at registrar) + CAA records (Cloudflare DNS)** for `thecol.in`
 1. **Google Workspace Advanced Protection Program** for `colin@thecol.in`
 1. **SMS as recovery factor disabled globally**
 
@@ -1803,7 +1810,7 @@ Phase 1 batch — Cowork drives the forms, Colin types cards + 2FA (orchestratio
 - Don't re-pitch cut items: Wazuh, Monica CRM, ActivityWatch, Wyoming Whisper/Piper for HA voice, FIDO2 hardware key, predictive gaming-intent model, roommate fix-Plex button, ffmpeg seek-resume, Gemini routing, Maybe Finance/Actual Budget/GnuCash/Beancount (Whisper-large-v3 voice-note transcription stays). Reasons: §15.
 - Don't run Watchtower or Diun-with-auto-pull — Diun notice-only, you decide
 - Don't auto-update containers — same reason
-- Don't expose anything publicly without Cloudflare Access — Plex only exception (own auth)
+- Don't expose anything publicly without Cloudflare Access — only exceptions: Plex (own auth, port 32400), `request.thecol.in` (Overseerr own auth), `plex-status.thecol.in` (read-only, §6.2), HMAC-token Workers `lockdown.thecol.in` / `approve.thecol.in` (§10)
 - Don't proxy Plex through Cloudflare — free-tier ToS §2.8 forbids proxied video
 - Don't put downloads + media on different volumes — kills hardlinks, doubles storage
 - Don't trust shucked drives without `badblocks -wsv` 24+ hr burn-in
@@ -1812,7 +1819,7 @@ Phase 1 batch — Cowork drives the forms, Colin types cards + 2FA (orchestratio
 - Don't store secrets in compose files — SOPS+age in Forgejo, `.env.example` as plaintext template
 - Don't expose Vaultwarden via MCP — passwords NEVER in AI context
 - Don't run Docker Desktop on macOS — we're on Linux (Mac only for Claude Desktop)
-- Don't expand Tier A allowlist quickly — start with 8 actions, expand only after 30 days observing
+- Don't expand Tier A allowlist quickly — start with the 7 actions listed in §6.5, expand only after 30 days observing
 - Don't disable the daily remediation summary — silence hides broken auto-remediation
 - Don't add a service before prior phase is healthy — observability shows what's broken
 - Don't allow EXEC on docker-socket-proxy — container-escape primitive
@@ -1856,7 +1863,7 @@ Phase 1 batch — Cowork drives the forms, Colin types cards + 2FA (orchestratio
 |Authelia vs Authentik vs none|**Defer indefinitely** — Vaultwarden passkeys + Authy TOTP enough for one user; revisit if non-technical user onboarded|
 |Photo strategy|Google Photos stays primary; Immich as passive backup later if migrated|
 |Kapton tape|Only if shucking 12TB WD Elements|
-|5th Exos X20 (now 2nd parity, not cold spare)|**Locked trajectory: buy when adding 5th data drive, deploy as 2nd parity (5+2)**|
+|5th Exos X20 (now 2nd parity, not cold spare)|**Locked trajectory: buy as the 5th drive overall, deploy as 2nd parity (3+2) before any 4th data drive**|
 |coliNAS RAM upgrade 8GB → 64GB|Wait for DDR5 SODIMM prices to ease|
 |WD external disposition post-migration|Shuck and add vs keep as cold backup|
 |DrunkenSlug indexer invite|Passive wait|
@@ -1887,12 +1894,12 @@ Closed May 2026 (cuts/locks):
 - Predictive gaming-intent model — cut; §5.7.4 segmented transcoding + time-of-day gating leave small residual loss
 - ffmpeg seek-resume mid-chunk — cut; NVENC keyframe placement makes arbitrary-timestamp concat fragile
 - Roommate fix-Plex trigger button — cut; remediation Colin-only; read-only `plex-status.thecol.in` fine
-- Locked: GPU/network preemption when gaming/streaming (§5.7); self-healing Plex fast-path (§6.2); three-topic ntfy split + healthchecks.io dead-man's-switch (§6.1)
+- Locked: GPU/network preemption when gaming/streaming (§5.7); self-healing Plex fast-path (§6.2); three-topic ntfy split (superseded: four topics after May 14, see §6.1 and the L1894 entry) + healthchecks.io dead-man's-switch (§6.1)
 
 Closed May 13-17 2026:
 
 - `gideon-approvals` ntfy topic (May 14, §6.1) — fourth topic: non-sensitive destructive-op + interlock + check-in approvals
-- Memory subsystem (May 13, §6.3) — gideon-vault + colin-vault, mem0→vault promotion, no-daily-scan, local-only compute pin, engagement-floor safeguard; Phase 1 reactive, Phase 3 formal
+- Memory subsystem (May 13, §6.3) — gideon-vault + colin-vault, mem0→vault promotion, no-daily-scan, local-only compute pin, engagement-floor safeguard; Stage 1 reactive (Phase 2), Stage 2 formal (Phase 3)
 - Personal finance (May 14, §6.4) — Firefly III on receipt pipeline, Phase 4; cut Maybe Finance, Actual Budget, GnuCash/Beancount
 - Restaurant tracking (May 14) — Obsidian `places/restaurants/` via HA Companion + n8n + Google Places; Phase 4; receipt-workflow-playbook.md
 - Ring camera, Ecobee (May 14, §7.12) — Ring: cloud-mediated HA integration, known exception; Ecobee: official HA integration, mostly local after pairing; Phase 7
@@ -1927,7 +1934,7 @@ Closed May 21 2026:
 |Anthropic API (Claude Haiku for Reviewer + Sonnet for Tier B escalation)|<$5/mo at projected volume|
 |healthchecks.io (dead-man's-switch)|Free tier|
 |Fitbit / Omron Connect / Nutritionix (Phase 5)|$0 (Fitbit + Omron free w/ hardware; Nutritionix free tier sufficient)|
-|**Total recurring**|**~$28-35/mo**|
+|**Total recurring**|**~$24-33/mo**|
 
 **One-time already paid:** Plex Pass lifetime; thecol.in domain (annual renewal ~$10); NZBgeek $20 lifetime; Notifiarr Patron $3.
 

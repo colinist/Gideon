@@ -2,6 +2,8 @@
 
 Pipeline: every receipt from email or Adobe Document Cloud -> Postgres (structured) + Paperless-ngx (PDFs), exposed to `ai.thecol.in`. Companion to `thecolinsourceoftruth.md`.
 
+**Note:** "Phase A-G" in this file are internal stages of this playbook; "Phase 1-8" always means the `thecolinsourceoftruth.md` Phase model.
+
 **Status:** Spec ready. Builds in Phase 4 (Personal finance, SoT Phase model) — depends on Paperless-ngx, n8n, and the AI brain being live.
 
 ## Table of contents
@@ -26,14 +28,15 @@ Pipeline: every receipt from email or Adobe Document Cloud -> Postgres (structur
      - Bank/card alerts (BoA, Amex x2, Chase) -> transactions table
    Scanned/photographed receipts: Pixel 10 Fold camera -> Seafile auto-upload ->
      /Paperless-Inbox/ -> Paperless OCR -> n8n watches docs tagged 'receipt' ->
-     Haiku extracts structured JSON from OCR text -> receipts table (paperless_doc_id linked)
+     local Qwen3-14B (LiteLLM qwen3-14b-q4) extracts structured JSON from OCR text -> receipts table (paperless_doc_id linked)
    Matching engine (n8n, nightly + on-demand): for each unmatched transaction:
      1. Exact: amount + date + merchant_clean
      2. Fuzzy: amount + +/-2d + merchant_trgm > 0.7
      3. Window: amount + +/-3d (low confidence)
-     4. LLM tiebreaker: Haiku picks among candidates
+     4. Tip pattern (dining, 0.10<tip_pct<0.30, conf 0.80)
+     5. LLM tiebreaker: local Qwen3-14B picks among candidates
      -> transaction_receipts (with match_confidence) -> ntfy on new matches; weekly orphan digest
-   Outputs: Metabase (self-hosted dashboards) / Google Sheets (n8n sync, opt-in; NEVER work card) / CSV-XLSX (n8n webhook)
+   Outputs: Metabase (self-hosted dashboards) / CSV-XLSX (n8n webhook)
      -> MCP wrapper (Cloudflare Worker) -> ai.thecol.in / Claude Desktop
    "Show me Amex transactions with no matched receipt"
    "Find the receipt for that $87 Amazon charge"
@@ -41,7 +44,7 @@ Pipeline: every receipt from email or Adobe Document Cloud -> Postgres (structur
 ```
 
 - **New:** Postgres 16 (Docker, Gideon_AI); Metabase (Docker, optional, recommended); ~10 n8n flows; Paperless tags + correspondents; MCP wrapper `mcp-receipts.thecol.in`.
-- **Reused:** n8n, Paperless-ngx, LiteLLM, Haiku 4.5 API, ntfy, Cloudflare Workers, Obsidian (parser docs), Restic, Seafile (phone camera upload).
+- **Reused:** n8n, Paperless-ngx, LiteLLM (local Qwen3-14B lane only for receipt content; no Anthropic path), ntfy, Cloudflare Workers, Obsidian (parser docs), Restic, Seafile (phone camera upload).
 - **Not used:** SimpleFIN/Plaid/MX/any aggregator (bank data = email alerts only); no new SaaS; no stored bank credentials.
 
 ## 2. Data model
@@ -80,7 +83,7 @@ CREATE TABLE receipts (
     counterparty TEXT,
     counterparty_handle TEXT,
 
-    parser_version TEXT NOT NULL, -- "uber-v3", "haiku-fallback-v1", etc
+    parser_version TEXT NOT NULL, -- "uber-v3", "qwen-fallback-v1", etc
     parser_confidence NUMERIC(3,2),
     needs_review BOOLEAN DEFAULT FALSE,
 
@@ -337,9 +340,9 @@ Then hand-tag ~50 representative receipts (vendor + trip) in the UI; classifier 
 ```python
 # scripts/adobe_backfill.py
 # Iterates Paperless docs tagged 'receipt' with no Postgres row,
-# sends each PDF text to Haiku for structured extraction,
+# sends each PDF text to local Qwen3-14B (via LiteLLM) for structured extraction,
 # inserts into receipts table.
-# Cost estimate: ~$0.001 per receipt. 2000 receipts = $2.
+# Cost estimate: $0 (local LLM).
 ```
 
 ### A.4 Cancel Adobe (optional)
@@ -536,7 +539,7 @@ External/Testing: 7-day token expiry; re-auth weekly OR submit for OAuth verific
 
 ### C.3 The n8n workflow (high-level)
 
-Gmail Trigger (poll 1 min, label Receipts, not yet Imported) -> Switch by sender domain (uber.com/ubereats.com/amazon.com/doordash.com/venmo.com/stripe.com/airline domains/default->LLM fallback) -> Validate (amount>0, valid date, vendor present; valid + confidence>=0.85 continues, else Needs-review + ntfy Tier 2 + stop) -> Postgres INSERT (ON CONFLICT email_message_id DO NOTHING) -> Paperless (POST body + attachments to consume folder, apply tags) -> set paperless_doc_id -> Gmail to Imported -> optional Sheets sync.
+Gmail Trigger (poll 1 min, label Receipts, not yet Imported) -> Switch by sender domain (uber.com/ubereats.com/amazon.com/doordash.com/venmo.com/stripe.com/airline domains/default->LLM fallback) -> Validate (amount>0, valid date, vendor present; valid + confidence>=0.85 continues, else Needs-review + ntfy Tier 2 + stop) -> Postgres INSERT (ON CONFLICT email_message_id DO NOTHING) -> Paperless (POST body + attachments to consume folder, apply tags) -> set paperless_doc_id -> Gmail to Imported -> done.
 
 ### C.4 Vendor parser pattern (Uber example)
 
@@ -568,15 +571,15 @@ return [{
 }];
 ```
 
-Parsers (n8n Code nodes) versioned in Obsidian Git repo at `homelab/n8n-parsers/`.
+Parsers (n8n Code nodes) versioned in Forgejo (git.thecol.in) at `homelab/n8n-parsers/`.
 
 **Venmo parser** routes by subject: "You paid X $N" -> outgoing P2P; "X paid you $N" -> incoming P2P; "Venmo [Card] payment" -> merchant. Handle + note from body; default `vendor_category='p2p_transfer'` keeps P2P out of spending rollups (recategorize per B.7).
 
 ### C.5 LLM fallback parser
 
-- Unknown senders / low confidence: n8n HTTP Request to LiteLLM, model `claude-haiku-4-5`; strict JSON (vendor, vendor_category enum, transaction_date ISO, amount, currency, description<=100 chars, metadata, confidence 0-1; `{"not_a_receipt": true}` if not a receipt).
-- `parser_version="haiku-fallback-v1"`; cap `parser_confidence` at 0.85 (regex wins ties).
-- ~$0.0005/fallback; ~$0.10/mo at 200.
+- Unknown senders / low confidence: n8n HTTP Request to LiteLLM, model `qwen3-14b-q4` (local); strict JSON (vendor, vendor_category enum, transaction_date ISO, amount, currency, description<=100 chars, metadata, confidence 0-1; `{"not_a_receipt": true}` if not a receipt).
+- `parser_version="qwen-fallback-v1"`; cap `parser_confidence` at 0.85 (regex wins ties).
+- Cost: $0 (local LLM).
 
 ### C.6 Paperless ingestion from n8n
 
@@ -598,9 +601,9 @@ services:
       POSTGRES_USER: receipts
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_pw
     volumes:
-      - /mnt/local-fast/postgres-receipts:/var/lib/postgresql/data
+      - /opt/homelab/data/postgres-receipts:/var/lib/postgresql/data
     ports:
-      - "127.0.0.1:5432:5432"  # localhost only; Tailscale for remote
+      - "127.0.0.1:5432:5432"  # localhost only; remote access via SSH tunnel over Tailscale (ssh -L 5432:localhost:5432 gideon-ai)
     secrets:
       - postgres_pw
     healthcheck:
@@ -614,7 +617,7 @@ Data on Gideon_AI local NVMe, NOT NFS (same rule as Plex/Sonarr DBs). Restic: ni
 
 ```yaml
   metabase:
-    image: metabase/metabase:latest
+    image: metabase/metabase:<PINNED_VERSION>
     container_name: metabase
     restart: unless-stopped
     ports:
@@ -635,8 +638,7 @@ Data on Gideon_AI local NVMe, NOT NFS (same rule as Plex/Sonarr DBs). Restic: ni
 
 ### D.3 Google Sheets sync (opt-in)
 
-- n8n cron every 5 min: `SELECT * FROM receipts WHERE updated_at > last_sync` -> append/update rows (one tab per year).
-- Synced receipts live in Google's cloud: opt-in per category (e.g. only `business_trip = true`).
+DISABLED by default (S3 egress, SoT §7.10). If wanted, run only as a manual n8n workflow that requests a per-call grant before each export.
 
 ### D.4 LibreOffice / CSV / XLSX export
 
@@ -644,7 +646,7 @@ n8n webhook `GET https://exports.thecol.in/receipts.xlsx?from=...&to=...&trip=..
 
 ### D.5 Direct Postgres access (the power user path)
 
-DBeaver or psql over Tailscale. Examples:
+DBeaver or psql through an SSH tunnel over Tailscale (Postgres is localhost-bound). Examples:
 
 ```sql
 -- "What did I spend on the Berlin trip?"
@@ -696,6 +698,8 @@ export default {
     if (claims.email !== 'colin@thecol.in') return new Response('forbidden', { status: 403 });
     if (!claims.scopes?.includes('receipts:read')) return new Response('receipts:read scope required', { status: 403 });
     if (await env.LOCKDOWN_KV.get('lockdown') === '1') return new Response('lockdown active', { status: 503 });
+    const toolName = (await request.clone().json())?.params?.name;
+    await checkPerCallGrant(env, claims.email, toolName); // SoT §7.10 single-use phone-tap grant
     const response = await handleMCP(request, env);
     const newHeaders = new Headers(response.headers);
     newHeaders.set('x-data-class', 'S3');
@@ -735,7 +739,7 @@ Postgres conn lost -> Tier 1; n8n failed >3x/1h -> Tier 1; single parse failure 
 
 ### F.4 Backups
 
-pg_dump nightly (Restic -> B2); Paperless docs via Restic; n8n workflows + parsers in Obsidian Git repo.
+pg_dump nightly (Restic -> B2); Paperless docs via Restic; n8n workflows + parsers in Forgejo (git.thecol.in).
 
 ### F.5 Health checks
 
@@ -743,9 +747,10 @@ Uptime Kuma: n8n `/healthz`; Postgres conn; "last receipt within 7 days"; "last 
 
 ### F.6 Retention policy with TTL (per §7.4)
 
-TTLs per `thecolinsourceoftruth.md` §7.4 (receipts and transactions indefinite; `email_raw_cache` 5 years, `keep=true` preserves a row). Purge SQL:
+TTLs per `thecolinsourceoftruth.md` §7.4 (receipts and transactions indefinite; `email_raw_cache` 5 years if used per SoT §7.4, `keep=true` preserves a row; table is NOT in this DDL, so create it only if a raw-body cache is added; the receipts DDL stores only raw_body_excerpt). Purge SQL template:
 
 ```sql
+CREATE TABLE retention_audit (id SERIAL PRIMARY KEY, table_name TEXT, rows_purged INT, ran_at TIMESTAMPTZ);
 DELETE FROM email_raw_cache WHERE received_at < NOW() - INTERVAL '5 years' AND keep = FALSE RETURNING id;
 INSERT INTO retention_audit (table_name, rows_purged, ran_at) VALUES ('email_raw_cache', :count, NOW());
 ```
@@ -820,7 +825,7 @@ n8n Code node matches `merchant_raw` against `merchant_rules` (by priority; rege
 
 ### G.6 Scanned receipt flow (Pixel camera -> matching layer)
 
-Photo/doc-scan -> Seafile auto-sync album to `/Paperless-Inbox/` -> Paperless OCR + `receipt` tag -> n8n watches `receipt` docs lacking a receipts row -> Haiku extract (vendor, vendor_category, date, amount incl tax/tip, subtotal/tax/tip, items, payment_method_last4, confidence; `{"unparseable": true}` if garbled) -> INSERT with `paperless_doc_id` + `parser_version:'paperless-haiku-v1'` -> trigger matcher. `payment_method_last4` gives the matcher a direct join to `accounts.last4`. Cost ~$0.0005/receipt.
+Photo/doc-scan -> Seafile auto-sync album to `/Paperless-Inbox/` -> Paperless OCR + `receipt` tag -> n8n watches `receipt` docs lacking a receipts row -> local Qwen3-14B extract (vendor, vendor_category, date, amount incl tax/tip, subtotal/tax/tip, items, payment_method_last4, confidence; `{"unparseable": true}` if garbled) -> INSERT with `paperless_doc_id` + `parser_version:'paperless-qwen-v1'` -> trigger matcher. `payment_method_last4` gives the matcher a direct join to `accounts.last4`. Cost ~$0.0005/receipt.
 
 ### G.7 The matching engine
 
@@ -830,13 +835,13 @@ Nightly cron + on-demand. Per unmatched transaction T:
 2. Tight fuzzy (amount + +/-2d + trgm>0.7): conf 0.85.
 3. Amount+date window +/-3d: conf 0.6, needs_review.
 4. Tip pattern for dining (0.10<tip_pct<0.30): conf 0.80, record implied_tip.
-5. LLM tiebreaker (Haiku picks among remaining candidates).
+5. LLM tiebreaker (local Qwen3-14B picks among remaining candidates).
 
 No match -> retry next run. n8n Execute-SQL nodes; first match short-circuits; log every attempt. Notifications: auto-match silent; low-confidence -> Tier 3; txn unmatched >7d and >$50 -> Tier 2; receipt unmatched >14d -> Tier 3.
 
 ### G.8 Work card isolation
 
-`is_work=TRUE` on Amex Work: default queries exclude work (`include_work: false`); Sheets sync excludes work (hard-coded); separate Metabase work/personal dashboards; backups partitioned (separate key or excluded). Workflows: quarterly expense report (Haiku formats XLSX to Concur/Expensify template); nudge if work charge lacks receipt after 5 days.
+`is_work=TRUE` on Amex Work: default queries exclude work (`include_work: false`); Sheets sync excludes work (hard-coded); separate Metabase work/personal dashboards; backups partitioned (separate key or excluded). Workflows: quarterly expense report (local Qwen3-14B formats XLSX to Concur/Expensify template); nudge if work charge lacks receipt after 5 days.
 
 ### G.9 The backfill question (one-time, optional)
 
@@ -870,7 +875,7 @@ G.0-G.1 bank alerts 30 min; G.2 labels/filters 30 min; G.3 n8n scaffolding 1h; G
 
 ## 10. Honest assessment: what works, what's fragile
 
-**Works:** Gmail capture for major vendors (12-24mo stable regex); bank alerts (very stable, esp Amex); scanned OCR + Haiku (>90% legible); clean-case matching (~70-80% exact); Postgres + Metabase; Paperless classifier (90%+ after training); MCP; CSV/XLSX export.
+**Works:** Gmail capture for major vendors (12-24mo stable regex); bank alerts (very stable, esp Amex); scanned OCR + local Qwen3-14B (>90% legible); clean-case matching (~70-80% exact); Postgres + Metabase; Paperless classifier (90%+ after training); MCP; CSV/XLSX export.
 
 **Fragile:** LLM fallback invents fields (0.85 cap; always needs-review first); Adobe migration (manual, once); Uber/Venmo refresh (manual /6mo); OAuth weekly expiry; vendor template changes (~quarterly, 30 min); Venmo P2P categorization (evening of bulk-tagging + ongoing); restaurant tip settlement (tip-pattern handles most); merchant normalization (rules table never done); disabled bank alerts = silent gap (Uptime Kuma probe catches within 2 days).
 
@@ -878,11 +883,11 @@ G.0-G.1 bank alerts 30 min; G.2 labels/filters 30 min; G.3 n8n scaffolding 1h; G
 
 ### Estimated build time
 
-A Adobe 1 evening + bg sync; B Uber+Venmo 4h + waiting + Venmo recategorization evening; C Gmail monitor 7-12h (most of the work); D Postgres+Metabase 3h; E MCP 3-4h; F maintenance 1h; G bank+scanned+matching 10-15h. **Total ~28-40 hours active, spread over 5-7 weekends.**
+A Adobe 1 evening + bg sync; B Uber+Venmo 4h + waiting + Venmo recategorization evening; C Gmail monitor 7-12h (most of the work); D Postgres+Metabase 3h; E MCP 3-4h; F maintenance 1h; G bank+scanned+matching 10-15h. **Total ~28-40 hours active, spread over 5-7 weekends.** (serial, pre-multi-agent manual estimate from 2026-05-03; the Phase 4 budget in thecolinsourceoftruth.md Phase model / §12.3 is authoritative)
 
 ### Estimated ongoing cost
 
-Haiku fallback <$1/mo; scanned extraction <$1/mo; matching tiebreakers <$0.50/mo; Postgres+Metabase $0; storage <2GB/yr; Gmail OAuth, bank alerts free; Adobe canceled saves ~$15/mo. Net: pays for itself month one.
+LLM steps $0 (local Qwen3-14B); Postgres+Metabase $0; storage <2GB/yr; Gmail OAuth, bank alerts free; Adobe canceled saves ~$15/mo. Net: pays for itself month one.
 
 ## Deployment order
 

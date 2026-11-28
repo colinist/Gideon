@@ -2,7 +2,7 @@
 
 Gate 1 (Claude Code tool permissions) build config; tears down to narrow config. Companion to `build-kit-playbook.md`, `orchestration-playbook.md`, `thecolinsourceoftruth.md` §7.6 / §12.
 
-**Status:** Spec ready 2026-05-21. Apply before Phase 2; tear down per §11 at end of Phase 8 (or last built phase).
+**Status:** Spec ready 2026-05-21. Apply in Phase 1 with the build kit (§12), before any Phase 2 work; tear down per §11 at the end of the last phase built (typically 7; Phase 8 is optional).
 
 **Scope.** BUILD-TIME only (granted at start, revoked at end, like `build-kit-playbook.md`); post-build uses §10. Leaving it = audit-surface risk (`thecolinsourceoftruth.md` §7.6, §14).
 
@@ -14,7 +14,7 @@ Gate 1 (Claude Code tool permissions) build config; tears down to narrow config.
 
 ## 1. Problem statement and the two-gate model
 
-- **Problem:** users approve ~93% of prompts (Anthropic): fatigue, no safety. Phase 2 alone ~25-35 h agent time = hundreds of taps, tripling build time.
+- **Problem:** users approve ~93% of prompts (Anthropic): fatigue, no safety. Phase 2 alone ~20-28 h agent time (SoT §12.3) = hundreds of taps, tripling build time.
 - Post-build mostly vanishes (self-healing n8n + Qwen3-14B + runbooks, `thecolinsourceoftruth.md` §6.5): broad during build, narrow after.
 - Does NOT solve it: `CLAUDE.md`/system-prompt instructions to skip checks (runtime enforces); Claude learning tolerance.
 - Solves it: `allowedTools` in `.claude/settings.json`; optional Auto mode (§5); `--dangerously-skip-permissions` only in sandboxed envs (never Gideon_AI or work laptop).
@@ -23,7 +23,7 @@ Gate 1 (Claude Code tool permissions) build config; tears down to narrow config.
 
 - **Gate 1 = `allowedTools`**: work laptop `.claude/settings.json`; Gideon_AI `~/.claude/settings.json` (`claude` user, uid 1001).
 - **Gate 2 = sudo allowlist + Tier A/B/C reviewer** (`claude-sudo` -> `claude-build-reviewer`), Gideon_AI, build phases only; `build-kit-playbook.md`.
-- End of build: Gate 2 revoked; Gate 1 narrowed, not removed (§10-11).
+- Gate 2 is revoked at the end of EVERY phase (build-kit-playbook §13); at end of build Gate 1 is narrowed, not removed (§10-11).
 
 ## 2. What an `allowedTools` config can and can't do
 
@@ -145,8 +145,6 @@ At the **project repo root** (with `thecolinsourceoftruth.md`). Version-controll
     "Bash(restic snapshots*)",
     "Bash(restic stats*)",
     "Bash(restic check*)",
-    "Bash(borg list*)",
-    "Bash(borg info*)",
 
     "Bash(npm install)",
     "Bash(npm ci)",
@@ -181,7 +179,7 @@ At the **project repo root** (with `thecolinsourceoftruth.md`). Version-controll
 
 ## 4. Per-host extensions (build-time on Gideon_AI)
 
-The `claude` user (uid 1001, `build-kit-playbook.md` §10) needs **additional** patterns at `/home/claude/.claude/settings.json`. **Not in project repo** (host-specific); keep in host config backup. **Deleted at end of build per §11, not replaced** (`claude` user gone/zero allowlist).
+The `claude` user (uid 1001, `build-kit-playbook.md` §10) needs **additional** patterns at `/home/claude/.claude/settings.json`. **Not in project repo** (host-specific); keep in host config backup. **Deleted at end of build per §11, not replaced** (the `claude` user persists with zero sudo; only this settings file is removed).
 
 ```json
 {
@@ -202,7 +200,6 @@ The `claude` user (uid 1001, `build-kit-playbook.md` §10) needs **additional** 
 
     "Bash(ntfy publish*)",
 
-    "Bash(jq -r * /opt/stacks/*/.env)",
     "Bash(envsubst < /opt/stacks/*)",
 
     "Bash(systemctl --user list-units*)",
@@ -265,7 +262,7 @@ Build-time and post-build. **Never** add to `allowedTools` regardless of frictio
 **Add a pattern when:**
 
 - Same command approved manually >5 times in a session
-- Read-only or idempotent; expressible narrowly (e.g. `Bash(borg list /mnt/borg/*)`, not `Bash(borg *)`); doesn't widen deny-list scope
+- Read-only or idempotent; expressible narrowly (e.g. `Bash(restic -r /mnt/restic/* snapshots*)`, not `Bash(restic *)`); doesn't widen deny-list scope
 
 **Remove a pattern when:**
 
@@ -362,7 +359,7 @@ Add surprises; remove dead entries.
 ### What's gone vs build-time
 
 - Write/Edit; `Bash(git add/commit/push)`; `Bash(ssh *)`; `Bash(docker compose *)`; all package installs; all rsync; `scp`, `mkdir`, `cp`, `mv`, `touch`, `tee`: all prompt.
-- No per-host extension on Gideon_AI: `claude-sudo` gone (build-kit revoked); host sudo needs Colin's password live.
+- No per-host extension on Gideon_AI: `claude-sudo` remains installed but the sudoers allowlist is revoked, so it grants nothing; host sudo needs Colin's password live.
 
 ### What this means in practice
 
@@ -389,7 +386,7 @@ git push
 ssh claude@gideon-ai 'rm -f ~/.claude/settings.json'
 ```
 
-Automatic if `claude` user removed in final revoke; verify.
+NOT automatic: revoke-claude-sudo never removes the `claude` user, so run the rm command above.
 
 ### Step 3 — Disable Auto mode on the work laptop
 
@@ -419,7 +416,7 @@ Record the build-end date and teardown in the `thecolinsourceoftruth.md` header 
 
 ### Re-granting later for an upgrade
 
-New build work (e.g. Phase 8 polish, major n8n rewrite, Phase 9 service):
+New build work (e.g. Phase 8 polish, major n8n rewrite, a new service outside the 8-phase model):
 
 1. Revert `.claude/settings.json` to the §3 config for the duration
 1. Re-install build-kit per `build-kit-playbook.md` for the affected phase
@@ -474,4 +471,4 @@ Allowlisted prompts: check JSON/path. Non-allowlisted does NOT prompt: wrong fil
 - Permissions docs: https://docs.claude.com/en/docs/claude-code/overview
 - Auto mode (March 2026): https://www.anthropic.com/engineering/claude-code-auto-mode
 
-*Last built: 2026-05-21; not patched into source-of-truth.*
+*Last built: 2026-05-21; listed in the `thecolinsourceoftruth.md` doc set.*

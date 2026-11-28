@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # /usr/local/bin/revoke-claude-sudo
 # ============================================================================
-# Run when the build is complete (end of Phase 6h or whenever you decide
+# Run at the end of EACH build phase (SoT §12.2), or after any maintenance window (and whenever you decide
 # operations have stabilized). This rescinds Claude Code's elevated build
 # privileges and verifies the rescission worked.
 #
@@ -102,7 +102,7 @@ curl -sS --max-time 5 \
   -H "Priority: default" \
   -H "Tags: lock,white_check_mark" \
   -d "Build phase complete. Claude sudo revoked at $TIMESTAMP. Backup at $BACKUP." \
-  https://ntfy.thecol.in/build-reviewer >/dev/null 2>&1 || true
+  https://ntfy.thecol.in/gideon-incidents >/dev/null 2>&1 || true
 
 echo ""
 echo "============================================================"
@@ -118,10 +118,10 @@ echo "  2. Rotate any API keys Claude Code touched. The \`claude\` user"
 echo "     no longer needs them, but credential hygiene says rotate"
 echo "     after a privileged session ends."
 echo ""
-echo "  3. Run a final Falco + Wazuh review of the build window to look"
+echo "  3. Run a final Falco + auditd review of the build window to look"
 echo "     for any anomalies you might have missed during deployment."
 echo ""
-echo "  4. Update source of truth §12 to mark Phase 6h complete and the"
+echo "  4. Record this phase as complete in the thecolinsourceoftruth.md header Status line and the"
 echo "     build window closed."
 echo ""
 echo "Backup of revoked sudoers: $BACKUP"

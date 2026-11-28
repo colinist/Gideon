@@ -13,7 +13,7 @@
 |---|---|---|---|---|---|---|---|
 | Always-on backbone | `gideon-ai` (display: `Gideon_AI`) | Minisforum AI X1 Pro-370 | Ryzen AI 9 HX 370 (12C/24T, Zen 5) | 64GB DDR5-5600 | 1TB NVMe (3× M.2 slots) | Debian 13 (Trixie) + LUKS *(install pending Phase 1)* | **Delivered + smoke-tested 2026-05-14.** Order MS69014. Primary build surface from Phase 1. **Trixie (kernel 6.12) not Bookworm: HX 370 / 890M / MediaTek WiFi 7 need it (2026-07-19).** Install: `PHASE1-INSTALL-RUNBOOK.md` + `gideon-phase0-setup.sh`. |
 | On-demand GPU | `gideon-beast` (display: `Gideon_Beast`) | NUC11 Beast Canyon | i9-11900KB (8C/16T) | 64GB | Samsung 980 Pro 500GB (boot) + Kingston NV2 1TB (data/games) | Bazzite-GNOME-Nvidia *(reformat pending; currently running as `colinseum`)* | RTX 3080 10GB. At 192.168.50.70, MAC `1C:69:7A:D3:87:75`. Sunshine game-stream host. |
-| Storage | `colinas` (display: `coliNAS`) | UGREEN DXP8800 Plus | i5-1235U | 8GB DDR5 (factory) | 119.2GB internal NVMe | UGOS Pro | 8-bay, 2× 10GbE. Hostname lowercase `colinas` (2026-05). UGOS doesn't provision `/home`; chdir error on login is a known quirk, ignore. |
+| Storage | `colinas` (display: `coliNAS`) | UGREEN DXP8800 Plus | i5-1235U | 8GB DDR5 (factory) | 128GB nominal (≈119.2GiB) internal NVMe | UGOS Pro | 8-bay, 2× 10GbE. Hostname lowercase `colinas` (2026-05). UGOS doesn't provision `/home`; chdir error on login is a known quirk, ignore. |
 
 **Hostname convention:** Tailscale-friendly lowercase (`gideon-ai`, `gideon-beast`, `colinas`); cased display names (`Gideon_AI` etc.) used in docs and conversation.
 
@@ -21,7 +21,7 @@
 
 ## 2. Drives (coliNAS)
 
-**Slot convention (locked):** slots 1–6 reserved for data drives, slots 7–8 reserved for parity. Bottom = parity (visual mnemonic). Growth path: 5th drive → slot 4 (data); 6th → slot 8 (2nd parity → 5+2); 7th → slot 5 (data); 8th → slot 6 (data).
+**Slot convention (locked):** slots 1–6 reserved for data drives, slots 7–8 reserved for parity. Bottom = parity (visual mnemonic). Growth path (matches SoT §4): 5th drive → slot 8 (2nd parity, 3+2); 6th → slot 4 (data, 4+2); 7th → slot 5 (data, 5+2); 8th → slot 6 (data, 6+2 final).
 
 | Slot | Linux dev | Serial | Model | Capacity | Role | Status |
 |---|---|---|---|---|---|---|
@@ -32,7 +32,7 @@
 | 5 | — | — | — | — | (empty — reserved data slot) | — |
 | 6 | — | — | — | — | (empty — reserved data slot) | — |
 | 7 | `/dev/sdd` | **ZXA0DJEL** | Seagate Exos X20 ST20000NM002C-3X6103 (recert) | 20TB | Parity (1st) | **Burn-in complete** |
-| 8 | — | — | — | — | (empty — reserved for 2nd parity at 5+2) | — |
+| 8 | — | — | — | — | (empty — reserved for 2nd parity; added with the 5th physical drive, 3+2) | — |
 
 **Current array state:** 3 data + 1 parity (3+1). **Filesystem plan (locked):** mergerfs + SnapRAID 1-parity. UGOS native storage-pool wizard explicitly NOT used. Cleared for mergerfs + SnapRAID build.
 
@@ -104,7 +104,7 @@ Guest/IoT subnet 192.168.101.0/24 (isolation pattern — keep IoT off the main n
 
 | Machine | Username | Role | Auth | Notes |
 |---|---|---|---|---|
-| `colinas` (UGOS Pro) | `colinist` | Admin | Password + SSH (key TBD) | Default `/home` not provisioned (UGOS quirk), ignore |
+| `colinas` (UGOS Pro) | `colinist` | Admin | Password + SSH (key TBD) | Default `/home` not provisioned (UGOS quirk), ignore. Gideon_AI -> colinas SSH is key auth only (thecolinsourceoftruth.md §4: SSH key auth, root login disabled). Account and key for the apcupsd shutdown call (thecolinsourceoftruth.md §4 Power management, line 556) and for any Claude NFS/Docker access (line 1243) are not specified in any doc; needs Colin decision before generating keys or sudoers rules. |
 | `gideon-ai` (Debian) | TBD | Build-time + ongoing | TBD | Set during Phase 1 install. Separate `claude` user (uid 1001) for build kit per build-kit-playbook. |
 | `gideon-beast` (Bazzite) | TBD | Steam + workloads | TBD | Set during Bazzite install |
 | — (cloud account) | `colinist@gmail.com` | Personal Google, **Fitbit pairing only** (Workspace identity can't use Fitbit) | Authy TOTP | Single-purpose: no email use, no SSO. Recovery email = `colin@thecol.in`. Biometrics playbook §2 / §B8.9. Audit quarterly per §7.11. |
@@ -154,9 +154,9 @@ Naming: colin-prefixed namespace (`colin@thecol.in`, `coliNAS`/`colinas`, `colin
 | Anthropic API | ⛔ Pending | Phase 2 | AI brain — Reviewer + Tier B escalation |
 | Notifiarr Patron | ⛔ Pending | Phase 1 | $3 one-time |
 | Tailscale | ⛔ Pending | Phase 1 | |
-| Last.fm | ⛔ Pending | Phase 2 | Music taste-signal feed |
+| Last.fm | ⛔ Pending | Phase 1 | Music taste-signal feed |
 | ntfy (self-hosted) | ⛔ Pending deploy | Phase 1 | Four topics: alerts / incidents / digest / approvals |
-| Discord webhook | ⛔ Pending | Phase 1 | Fallback notification channel |
+| Discord webhook | ⛔ Pending | Phase 1 | Fallback channel for non-S2/S3 alerts only (SoT §6.1, §3) |
 | healthchecks.io | ⛔ Pending | Phase 1 | Free tier, dead-man's-switch |
 | **Fitbit (colinist@gmail.com)** | ⛔ Pending | Phase 5 | Personal Google account workaround; biometrics playbook §2 |
 | **Omron Connect** | ⛔ Pending | Phase 5 | Required for Omron Evolv pairing; cloud sync to Google Fit |
@@ -181,7 +181,7 @@ Currently empty — services not yet deployed. Populate per service after deploy
 - Ring model(s) + count, Ecobee model, Pixel Watch generation, Bambu printer model — needed to complete the §5 smart-home table
 - **Omron Evolv exact model + firmware version** — capture at first pairing (Phase 5)
 - **Doctor-confirmed BP thresholds** — replace default 140/90 in `bp_readings.flagged_high` generation if different (Phase 5)
-- 5th drive serial: pending purchase decision (when adding 5th data drive → slot 4; the moment past 3 data drives, also buy the 2nd parity drive)
+- 5th drive serial: pending purchase decision (5th physical drive = 2nd parity → slot 8; buy it before adding any 4th data drive)
 - Verify identity of the device at 192.168.50.5
 
 ---

@@ -4,7 +4,7 @@ Local-first health/fitness pipeline: Pixel Watch → Pixel 10 Pro Fold → Fitbi
 
 Companion to `thecolinsourceoftruth.md`, `receipt-workflow-playbook.md`, `messaging-integration-playbook.md`, `nutrition-integration-playbook.md`.
 
-**Version:** v2.0 (2026-05-21). **Status:** Spec ready; hypertension addendum (§B9, §B10) added May 2026 after BP diagnosis. Deploys after receipt playbook Phase D (Postgres + Metabase) is live.
+**Version:** v2.0 (2026-05-21). **Status:** Spec ready. Builds in SoT Phase 5 (B1-B10 are its sub-phases); hypertension addendum (§B9, §B10) added May 2026 after BP diagnosis. Deploys after receipt playbook Phase D (Postgres + Metabase) is live.
 
 **Naming:** "biometrics" not "health" (source of truth §8 "Health stack" = system health). **Privacy:** messaging-level: Tailscale or single-user Cloudflare Access only; never Google Sheets; isolated MCP wrapper with scope claim; encrypted at rest; right-to-delete. BP + medication = S3; aggregates = S2.
 
@@ -304,6 +304,7 @@ CREATE INDEX idx_med_med ON medication_log(medication);
 | `resting_hr`, `hrv_rmssd` (overnight) | bpm, ms | HC (Fitbit) |
 | `sleep_duration`, `sleep_efficiency`, `sleep_score` (0-100) | min, pct, count | HC (Fitbit), per session |
 | `avg_hr` | bpm | derived from timeseries |
+| `avg_hr_resting_hours` | bpm | derived, sleep-window timeseries average (rollup in §B3) |
 | `sodium_total`, `calories_consumed` | mg, kcal | derived, `food_log` rollup (nutrition playbook) |
 | `workout_count`, `workout_minutes` | count, min | derived from biometric_workouts |
 
@@ -422,7 +423,7 @@ SELECT
 FROM biometric_timeseries
 WHERE metric = 'hr'
   AND ts::date = CURRENT_DATE - 1
-  AND EXTRACT(hour FROM ts AT TIME ZONE 'America/Los_Angeles') BETWEEN 23 AND 5
+  AND (EXTRACT(hour FROM ts AT TIME ZONE 'America/Los_Angeles') >= 23 OR EXTRACT(hour FROM ts AT TIME ZONE 'America/Los_Angeles') <= 5)
 GROUP BY 1
 ON CONFLICT (date, metric, source) DO UPDATE SET value = EXCLUDED.value;
 ```
@@ -677,7 +678,7 @@ export default {
       return new Response('lockdown active', { status: 503 });
     }
     const body = await request.json();
-    const isMedicalQuery = ['bp_query', 'medication_query', 'hypertension_correlation']
+    const isMedicalQuery = ['bp_query', 'medication_query', 'hypertension_correlation', 'nutrition_bp_correlation']
       .includes(body.tool);
     if (isMedicalQuery) {
       // S3 — require medical:read scope + §7.10 per-call grant
@@ -769,6 +770,15 @@ tools: [
       include: { type: "array", items: { type: "string",
         enum: ["sleep", "sodium", "medication", "activity", "alcohol_purchases"] },
         default: ["sleep", "sodium", "medication"] },
+    },
+  },
+  {
+    name: "nutrition_bp_correlation",
+    description: "BP × food_log (sodium, calories, dining/food_delivery receipts via receipts.vendor_category IN ('dining','food_delivery')). (S3 — per-call grant; x-data-class = highest class among tables touched)",
+    inputSchema: {
+      lookback_days: { type: "number", default: 30 },
+      metrics: { type: "array", items: { type: "string", enum: ["sodium_total", "calories_consumed"] },
+        default: ["sodium_total"] },
     },
   },
 ]
@@ -909,7 +919,7 @@ Omron reading → Omron Connect → Fit → HC → bridge → HA
 
 **Routing:** `gideon-alerts` (sound + push), not `gideon-incidents` (silent live commentary).
 
-**Two-tier threshold (optional, with doctor):** Tier 1 140/90 → ntfy; Tier 2 urgent e.g. 180/110 → ntfy + Discord webhook + email colin@thecol.in.
+**Two-level threshold (optional, with doctor):** Level 1 140/90 → `gideon-alerts` (self-hosted ntfy); Level 2 urgent e.g. 180/110 → `gideon-alerts` (priority urgent) + email colin@thecol.in containing only a generic "urgent BP reading, check ntfy" line with no values (email leaves the perimeter; SoT §14). No Discord. "Level" is unrelated to alert Tier 1/2/3.
 
 ```sql
 -- Add tier column if doctor wants two thresholds
@@ -1067,7 +1077,7 @@ Postgres keeps history; HA booleans = today's UI state only.
 5. **Medication adherence:** 30-day daily bar (✓ ✓ both / ✓ - one / - - none), adherence % overlay
 6. **BP × adherence overlay:** line, adherence as shaded background
 7. **Flagged readings log:** flagged-high last 90 days, sleep/sodium/adherence inline
-8. **Symptom journal entries:** feed from Obsidian `gideon/health/symptom-journal.md` (manual)
+8. **Symptom journal entries:** feed from a journal path excluded from the obsidian MCP (wrapper path deny-list): `gideon/health/symptom-journal.md` (manual; denied to obsidian MCP, read by the Postgres/Metabase pipeline only)
 
 ### B10.2 Build approach
 

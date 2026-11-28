@@ -2,7 +2,7 @@
 
 Unified messaging archive (WhatsApp, Google Messages SMS + RCS) via self-hosted Matrix bridges -> Postgres, bge-m3 semantic search, Whisper voice-note transcription on Gideon_Beast, cross-domain joins via `ai.thecol.in`. Companion to `thecolinsourceoftruth.md`, `receipt-workflow-playbook.md`.
 
-**Status:** Spec ready. Deploys after receipt playbook Phase D (Postgres + Metabase) is live (shares Postgres on Gideon_AI).
+**Status:** Spec ready. Builds in SoT Phase 6 (M1-M9 are its sub-phases). Deploys after receipt playbook Phase D (Postgres + Metabase) is live (shares Postgres on Gideon_AI).
 
 **Privacy:** class S2 (SoT §7.1), strictest: never external, excluded from Sheets sync, Tailscale + CF Access only, encrypted at rest, "sensitive scope" in MCP wrapper (§12).
 
@@ -98,6 +98,7 @@ CREATE TABLE messages (
     reply_to_event_id TEXT,
     edited          BOOLEAN DEFAULT FALSE,
     metadata        JSONB,                   -- platform-specific extras
+    keep            BOOLEAN NOT NULL DEFAULT FALSE,
     indexed_at      TIMESTAMPTZ DEFAULT NOW()
 );
 CREATE INDEX idx_messages_sent ON messages(sent_at DESC);
@@ -106,6 +107,8 @@ CREATE INDEX idx_messages_sender ON messages(sender_contact_id) WHERE sender_con
 CREATE INDEX idx_messages_platform ON messages(platform);
 CREATE INDEX idx_messages_body_trgm ON messages USING GIN (body gin_trgm_ops);
 CREATE INDEX idx_messages_body_embedding ON messages USING ivfflat (body_embedding vector_cosine_ops);
+
+CREATE TABLE room_retention_policy (matrix_room_id TEXT PRIMARY KEY, ttl_days INT NOT NULL CHECK (ttl_days IN (90,365)), updated_at TIMESTAMPTZ DEFAULT NOW());
 
 CREATE TABLE message_attachments (
     id              SERIAL PRIMARY KEY,
@@ -120,9 +123,10 @@ CREATE TABLE message_attachments (
     transcript_embedding vector(1024),
     transcript_lang TEXT,
     transcript_confidence NUMERIC(3,2),
-    description     TEXT,                    -- AI-generated alt text (optional, via Haiku)
+    description     TEXT,                    -- AI-generated alt text (optional, via local VLM only; never Anthropic)
     description_embedding vector(1024),
     metadata        JSONB,
+    keep            BOOLEAN NOT NULL DEFAULT FALSE,
     created_at      TIMESTAMPTZ DEFAULT NOW()
 );
 CREATE INDEX idx_attachments_message ON message_attachments(message_id);
@@ -180,14 +184,14 @@ EOF
 ```yaml
 services:
   synapse:
-    image: matrixdotorg/synapse:latest
+    image: matrixdotorg/synapse:<PINNED_VERSION>
     container_name: synapse
     restart: unless-stopped
     environment:
       SYNAPSE_SERVER_NAME: chat.thecol.in
       SYNAPSE_REPORT_STATS: "no"
     volumes:
-      - /mnt/local-fast/synapse:/data
+      - /opt/homelab/data/synapse:/data
     ports:
       - "127.0.0.1:8008:8008"   # localhost only
     depends_on:
@@ -200,7 +204,7 @@ services:
       timeout: 5s
 ```
 
-Generate config: `docker run -it --rm -v /mnt/local-fast/synapse:/data -e SYNAPSE_SERVER_NAME=chat.thecol.in -e SYNAPSE_REPORT_STATS=no matrixdotorg/synapse:latest generate`.
+Generate config: `docker run -it --rm -v /opt/homelab/data/synapse:/data -e SYNAPSE_SERVER_NAME=chat.thecol.in -e SYNAPSE_REPORT_STATS=no matrixdotorg/synapse:<PINNED_VERSION> generate`.
 
 ### M1.4 Lock down homeserver.yaml
 
@@ -216,19 +220,19 @@ Password + admin token (`POST /_matrix/client/r0/login`) to Vaultwarden (n8n + M
 
 ### M1.6 First-run Element client (optional but recommended)
 
-Element -> homeserver `http://chat.thecol.in:8008`, login `@colin:chat.thecol.in`; for debugging.
+Element -> homeserver `https://chat.thecol.in` (Caddy on Gideon_AI bound to the Tailscale address only, reverse_proxy 127.0.0.1:8008; Synapse port stays localhost-bound), login `@colin:chat.thecol.in`; for debugging.
 
 ## 5. Phase M2 — WhatsApp bridge
 
-Deploy `dock.mau.dev/mautrix/whatsapp:latest` (`/mnt/local-fast/mautrix-whatsapp:/data`). Run once to generate config; edit `config.yaml`: homeserver `http://synapse:8008` domain `chat.thecol.in`; appservice `mautrix-whatsapp:29318`; database `postgresql://receipts:<pw>@postgres-receipts/mautrix_whatsapp`; `username_template: whatsapp_{{.}}`; encryption allow+default (stored decrypted); permissions `'@colin:chat.thecol.in': admin`, `'*': relay`; `initial_chat_sync_count: 50`, `history_sync.request_full_sync: true`, `max_initial_conversations: 100`.
+Deploy `dock.mau.dev/mautrix/whatsapp:<PINNED_VERSION>` (`/opt/homelab/data/mautrix-whatsapp:/data`). Run once to generate config; edit `config.yaml`: homeserver `http://synapse:8008` domain `chat.thecol.in`; appservice `mautrix-whatsapp:29318`; database `postgresql://receipts:<pw>@postgres-receipts/mautrix_whatsapp`; `username_template: whatsapp_{{.}}`; encryption allow+default (stored decrypted); permissions `'@colin:chat.thecol.in': admin`, `'*': relay`; `initial_chat_sync_count: 50`, `history_sync.request_full_sync: true`, `max_initial_conversations: 100`.
 
 Generate registration (`-g`), copy to Synapse data dir as `mautrix-whatsapp-registration.yaml`, `docker compose restart synapse`, start bridge. Element: chat `@whatsappbot:chat.thecol.in`, `login`, scan QR (WhatsApp -> Settings -> Linked Devices -> Link a Device). Backfills 50 convos x 100 msgs (`!wa backfill` for more). Verify portal rooms appear with correct names; new messages arrive in seconds.
 
 ## 6. Phase M3 — Google Messages bridge
 
-Same way: `dock.mau.dev/mautrix/gmessages:latest`, database `mautrix_gmessages`, bot `gmessagesbot`. In Element chat `@gmessagesbot:chat.thecol.in`, `login`, scan QR (Google Messages -> Device pairing). SMS + RCS mirror; n8n sets `platform = 'gmessages_sms'` vs `'gmessages_rcs'` from bridge metadata.
+Same way: `dock.mau.dev/mautrix/gmessages:<PINNED_VERSION>`, database `mautrix_gmessages`, bot `gmessagesbot`. In Element chat `@gmessagesbot:chat.thecol.in`, `login`, scan QR (Google Messages -> Device pairing). SMS + RCS mirror; n8n sets `platform = 'gmessages_sms'` vs `'gmessages_rcs'` from bridge metadata.
 
-**Phone-online dependency:** syncs only while phone online + Messages-for-Web active; offline -> queues until reconnect. Connection occasionally stops silently -> re-pair (logout + new QR), ~every 3-6 months. n8n detects "no new gmessages events in 24h despite phone activity" -> ntfy.
+**Phone-online dependency:** syncs only while phone online + Messages-for-Web active; offline -> queues until reconnect. Connection occasionally stops silently -> re-pair (logout + new QR), ~every 2-3 months (~4-6x/year). n8n detects "no new gmessages events in 24h despite phone activity" -> ntfy.
 
 ## 7. Phase M4 — n8n message extractor -> Postgres
 
@@ -277,12 +281,13 @@ export default {
     if (claims.email !== 'colin@thecol.in') return new Response('forbidden', { status: 403 });
     if (!claims.scopes?.includes('messages:read')) return new Response('messages:read scope required', { status: 403 });
     if (await env.LOCKDOWN_KV.get('lockdown') === '1') return new Response('lockdown active', { status: 503 });
+    if (!(await checkPerCallGrant(request, env))) return new Response('per-call grant required (§7.10)', { status: 403 }); // S3 MCPs plus mcp-messages
     return handleMCP(request, env);
   }
 };
 ```
 
-Tailnet devices auto-grant `messages:read`; work laptop default-denies (upgrade via `scope-grant.thecol.in` from a Tailnet device). Guards against shared-screen disclosure.
+Tailnet devices auto-grant `messages:read` (scope auto-granted; each tool call needs a §7.10 grant; mcp-messages is grant-required although data class is S2); work laptop default-denies (upgrade via `scope-grant.thecol.in` from a Tailnet device). Guards against shared-screen disclosure.
 
 ### M7.3 MCP tools
 
@@ -375,7 +380,7 @@ bge-m3 embed computed by n8n / MCP wrapper at query time, not Postgres. **M8.6 d
 
 - **Network:** `chat.thecol.in` Tailscale-only (never CF Tunnel); `mcp-messages.thecol.in` CF Access single-user, MFA, 12h expiry; inter-container on homelab Docker network; Postgres/Synapse localhost-bound.
 - **Encryption:** LUKS disk; Postgres inherits; Restic client-side. Matrix E2EE decrypted at Synapse for indexing (single-user tradeoff).
-- **Backup (Restic):** `/mnt/local-fast/synapse/data`, both mautrix dirs, `/mnt/storage/media/messages`; Postgres dump already in scope. 30 daily / 12 monthly / 5 yearly.
+- **Backup (Restic):** `/opt/homelab/data/synapse/data`, both mautrix dirs, `/mnt/storage/media/messages`; Postgres dump already in scope. 30 daily / 12 monthly / 5 yearly.
 - **Never syncs externally:** Google Sheets sync WHERE-excludes `messages`/`message_attachments`; XLSX exports allowlist tables (messages not on it); Open WebUI/AnythingLLM shared mode: `messages` schema invisible.
 - **Right-to-delete:** stop bridges -> purge structured rows for room -> `synapse ... purge_room <room_id>` -> Restic forget+prune -> restart bridges.
 - **Retention (§7.4):** `messages` indefinite (`room_retention_policy.ttl_days` per marked room, e.g. 90/365 for chatty groups); `message_attachments` inherit parent; voice transcripts + `.ogg` **2 years** (incoming and outgoing alike). Nightly n8n purge honoring `keep` flags; weekly Tier 3 digest of purges. "keep my conversation with mom" -> AI sets `keep=true`.
@@ -385,12 +390,12 @@ bge-m3 embed computed by n8n / MCP wrapper at query time, not Postgres. **M8.6 d
 ## 13. What works, what's fragile
 
 - **Reliable:** mautrix-whatsapp; Synapse + Postgres; /sync subscriber; bge-m3 search; Whisper-large-v3 on RTX 3080 (~10x realtime); cross-domain joins once contacts clean.
-- **Fragile:** mautrix-gmessages drift (silent stop after days/weeks; re-pair ~6x/year); phone offline = SMS gap (catches up on reconnect); contact dedup (5 min/month); WhatsApp ToS gray zone (safe in practice, not 100% policy-safe); group noise (`metadata_only` on first encounter); Whisper on accented/code-switched/low-quality audio (filter by confidence).
+- **Fragile:** mautrix-gmessages drift (silent stop after days/weeks; re-pair ~every 2-3 months (~4-6x/year)); phone offline = SMS gap (catches up on reconnect); contact dedup (5 min/month); WhatsApp ToS gray zone (safe in practice, not 100% policy-safe); group noise (`metadata_only` on first encounter); Whisper on accented/code-switched/low-quality audio (filter by confidence).
 - **Out of scope:** iMessage (Mac relay); sending via bridge (ToS risk); real-time push to AI brain (~5s latency); Whisper while Beast offline >24h (small-model fallback); per-row encryption with AI-only decrypt (much bigger).
 
 ### Estimated build time
 
-M1 2-3h; M2 1-2h; M3 1-2h; M4 4-6h (meatiest); M5 2-3h; M6 30 min + ongoing; M7 3-4h; M8 1h; M9 1-2h. **Total ~15-23h active, 3-4 weekends.**
+M1 2-3h; M2 1-2h; M3 1-2h; M4 4-6h (meatiest); M5 2-3h; M6 30 min + ongoing; M7 3-4h; M8 1h; M9 1-2h. **Total ~15-23h active, 3-4 weekends.** (serial, pre-multi-agent manual estimate from 2026-05-03; the Phase 6 budget in thecolinsourceoftruth.md Phase model / §12.3 is authoritative)
 
 ### Estimated ongoing cost
 

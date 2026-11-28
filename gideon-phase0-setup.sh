@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # gideon-phase0-setup.sh
 # ============================================================================
-# Gideon_AI — Phase 0 post-install bootstrap ("early requirements").
+# Gideon_AI — Phase 1 entry bootstrap (script name says phase0; there is no Phase 0 in the 8-phase model).
 #
 # Run ONCE, as root, immediately after a fresh Debian 13 (Trixie) install on
 # Gideon_AI (Minisforum AI X1 Pro-370). Gets the box from "bare Debian + LUKS"
@@ -327,7 +327,7 @@ EOF
       warn "      sudo systemctl enable --now vncserver@${VNC_DISPLAY}.service"
     fi
     log "  Connect (never expose the port): ssh -L $((5900+VNC_DISPLAY)):localhost:$((5900+VNC_DISPLAY)) ${ADMIN_USER}@<gideon-ai>"
-    log "  then point a VNC viewer at localhost:$((5900+VNC_DISPLAY)). Works over Tailscale SSH."
+    log "  then point a VNC viewer at localhost:$((5900+VNC_DISPLAY)). Works over SSH via the tailnet."
   fi
 else
   log "[11/13] VNC/XFCE skipped (SKIP_VNC=1)"
@@ -348,7 +348,7 @@ if [[ "${SKIP_TAILSCALE:-0}" != "1" ]]; then
   fi
   systemctl enable --now tailscaled
   warn "  Tailscale installed but NOT connected. YOU run (with Tailnet Lock ready):"
-  warn "      sudo tailscale up --ssh --advertise-tags=tag:gideon"
+  warn "      sudo tailscale up --advertise-tags=tag:gideon --advertise-routes=192.168.50.0/24"
 else
   log "[12/13] Tailscale install skipped (SKIP_TAILSCALE=1)"
 fi
@@ -381,7 +381,7 @@ cat <<EOF
    1. Add your SSH key:  ssh-copy-id ${ADMIN_USER:-<user>}@<host>
       then RE-RUN this script to switch SSH to key-only.
    2. Tailscale + Tailnet Lock:
-        sudo tailscale up --ssh --advertise-tags=tag:gideon
+        sudo tailscale up --advertise-tags=tag:gideon --advertise-routes=192.168.50.0/24
    3. Reserve Gideon_AI's IP + record NIC MAC in gideon-BOM.md (§1/§3/§8).
    4. Claude build kit (creates the 'claude' user):
         CLAUDE_PUBKEY='ssh-ed25519 AAAA... claude@code' \\
@@ -389,6 +389,6 @@ cat <<EOF
    5. BIOS: confirm "Restore on AC Power Loss = Power On" + WoL enabled.
 
  Then Phase 1 proper (Vaultwarden, AdGuard, Falco/CrowdSec, restic,
- lockdown.sh, coliNAS mergerfs+SnapRAID) per source-of-truth §Phase 1.
+ lockdown.sh, coliNAS mergerfs+SnapRAID) per thecolinsourceoftruth.md "Phase model" > Phase 1.
 ============================================================
 EOF

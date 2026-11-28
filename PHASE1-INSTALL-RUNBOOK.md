@@ -91,7 +91,7 @@ Pick **"Graphical install"** (or plain Install). Walk through:
 
 ---
 
-## 5. Run the Phase 0 bootstrap
+## 5. Run the Phase 1 entry bootstrap (gideon-phase0-setup.sh; "Phase 0" is only the script name)
 
 Get `gideon-phase0-setup.sh` onto the box (Ventoy stick, `scp`, or paste), then:
 
@@ -101,14 +101,14 @@ sudo bash gideon-phase0-setup.sh
 
 Idempotent (safe to re-run). Installs: system upgrade + base CLI tools, unattended-upgrades, **DHCP verified/ensured** on the wired NIC, UFW (deny-in except SSH), fail2ban, guarded SSH hardening, apcupsd (APC BR1500MS2 over USB), Wake-on-LAN (enabled + persisted), Docker CE + Compose v2, auditd (build-kit prereq), **XFCE desktop + TigerVNC screen-share**, and the Tailscale package (installed, not yet connected).
 
-**Screen share (§5/§6 build surface).** TigerVNC is bound to **localhost only** — not opened to the LAN or internet. Tunnel over SSH (which runs over Tailscale):
+**Screen share (`thecolinsourceoftruth.md` §3 "Remote desktop layer" = build surface).** TigerVNC is bound to **localhost only** — not opened to the LAN or internet. Tunnel over SSH (which runs over Tailscale):
 
 ```bash
 ssh -L 5901:localhost:5901 <adminuser>@<gideon-ai>
 # then point any VNC viewer at localhost:5901
 ```
 
-On first run at the console it prompts for a VNC password (`vncpasswd`), then enables the desktop service. That password is the one secret that stays off the USB/scripts. Physical monitor optional; RustDesk/KasmVNC remain alternatives (§5) for browser-based or relay access.
+On first run at the console it prompts for a VNC password (`vncpasswd`), then enables the desktop service. That password is the one secret that stays off the USB/scripts. Physical monitor optional; RustDesk/KasmVNC remain alternatives (`thecolinsourceoftruth.md` §3 "Remote desktop layer") for browser-based or relay access.
 
 **Guarded step:** the script switches SSH to **key-only** only if it finds an `authorized_keys` for your admin user. Otherwise it leaves password auth ON (no lockout), says so, and you re-run it after `ssh-copy-id`.
 
@@ -126,7 +126,7 @@ On first run at the console it prompts for a VNC password (`vncpasswd`), then en
    (Needs auditd + Docker + jq/curl — all installed by the phase-0 script. See `build-kit-playbook.md`.)
 5. **BIOS re-confirm:** AC-power-on + WoL, if not set in step 3.
 
-From here, Claude Code runs **on Gideon_AI** and Phase 1 proper begins: Vaultwarden + Authy + Shamir, AdGuard, Falco + CrowdSec, restic → coliNAS, `lockdown.sh`, coliNAS mergerfs+SnapRAID, observability primitives (source-of-truth §Phase 1). This runbook ends where the build kit takes over.
+From here, Claude Code runs **on Gideon_AI** and Phase 1 proper begins: Vaultwarden service deploy (Authy + Shamir ceremony already done per `thecolinsourceoftruth.md` §13), AdGuard, Falco + CrowdSec, restic → coliNAS, `lockdown.sh`, coliNAS mergerfs+SnapRAID, observability primitives (`thecolinsourceoftruth.md` "Phase model" > "Phase 1"). This runbook ends where the build kit takes over.
 
 ---
 

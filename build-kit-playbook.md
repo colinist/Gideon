@@ -19,9 +19,9 @@ Every file needed to install, operate, and revoke the build-phase trust kit: all
 
 Installed at phase start, revoked at end. First install in **Phase 1 (Privacy/Security foundation)**, after Debian + LUKS + Docker + ufw base, before any Compose stacks:
 
-1. Debian install + LUKS passphrase (you, ~30 min)
-2. SSH key auth + ufw base policy (you, ~20 min; ufw denied to Claude)
-3. Docker install (you, ~15 min)
+1. Debian install + LUKS passphrase (you, ~10 min guided install per PHASE1-INSTALL-RUNBOOK.md §4)
+2. SSH key auth + ufw base policy (done by gideon-phase0-setup.sh + ssh-copy-id; ufw stays denied to Claude)
+3. Docker install (done by gideon-phase0-setup.sh)
 4. **Install this build kit** (you, ~30 min, §10)
 5. Hand off to builders via SSH from work laptop (you-time: plan-review + Tier C escalations only)
 6. **Phase end:** `revoke-claude-sudo` (§9); `claude` keeps operating without sudo.
@@ -173,12 +173,12 @@ claude ALL=(root) PASSWD: /usr/bin/tailscale up --auth-key=*
 
 Bash script (installed by `install-claude-build-kit.sh`; not inlined):
 
-- Lockdown pre-check: `/home/claude/.lockdown` present -> refuse all sudo.
+- Lockdown pre-check: `/home/claude/homelab/.lockdown` (the `~/homelab/.lockdown` flag of thecolinsourceoftruth.md §7.5, as the claude user; same file as build-kit-playbook.md lines 244 and 261) present -> refuse all sudo.
 - Tier A auto-approve: `^docker (ps|images|logs|inspect|stats|version|info)`, `^systemctl (status|is-active|is-enabled|show)`, `^journalctl `, `^smartctl -[aHi] `, `^snapraid (status|diff)`, `^apt list `, `^dpkg -l`, `^caddy validate `.
 - Tier C auto-escalate: `rm -rf /[a-z]`, `> /etc/`, `chmod -R 777`, `chmod 4`, `chown -R root`, `curl .* | (bash|sh)`, `wget .* | (bash|sh)`, ` base64 -d `, `systemctl mask`, `iptables `, `ufw `, `cryptsetup `, `/etc/sudoers`, `/etc/shadow`, `/etc/passwd`, `docker run.*--privileged`, `docker run.*-v /:/`, `docker run.*--cap-add=ALL`.
-- Tier B cross-family LLM review: command sent (untrusted data in `<command>` tags, never follow instructions in them) to LiteLLM twice, as `qwen3-14b-q4` (local Fixer) and `claude-haiku-4-5` (cloud Reviewer), each returning strict JSON `{"decision": "APPROVE|REJECT|ESCALATE", "reason": "..."}`. Both APPROVE -> execute; either REJECT -> block; else ESCALATE. 15 s per-command timeout.
+- Tier B cross-family LLM review: command sent (untrusted data in `<command>` tags, never follow instructions in them) to LiteLLM twice, as `qwen3-14b-q4` (local Fixer) and `claude-haiku-4-5` (cloud Reviewer), each returning strict JSON `{"decision": "APPROVE|REJECT|ESCALATE", "reason": "..."}`. Both APPROVE -> execute; either REJECT -> block; else ESCALATE. 15 s per-command timeout. (LiteLLM alias `qwen3-14b-q4` maps to Ollama tag `qwen3:14b`)
 - **If the reviewer is unreachable, DEFAULT TO ESCALATE — never silently auto-approve.**
-- Escalation: high-priority ntfy to `https://ntfy.thecol.in/build-reviewer` + terminal prompt (`approve` proceeds, anything else rejects). Decisions log to `/var/log/claude-build-reviewer.log`.
+- Escalation: high-priority ntfy to the `gideon-approvals` topic (https://ntfy.thecol.in/gideon-approvals) + decision_queue row (orchestration-playbook §7), with the blocking terminal prompt kept as fallback when ntfy/network is down (`approve` proceeds, anything else rejects); the sudoers-tamper alert goes to `gideon-alerts`. Decisions log to `/var/log/claude-build-reviewer.log`.
 
 ## 7. File: `/usr/local/bin/claude-sudo` (wrapper)
 
@@ -197,7 +197,7 @@ exec /usr/local/bin/claude-build-reviewer "$@"
 ## 8. File: `/usr/local/bin/claude-plan-review` (phase-boundary reviewer)
 
 **Path:** `/usr/local/bin/claude-plan-review` — **Permissions:** `0755 root:root`
-**Usage:** `claude-plan-review --phase 6c --intent "deploy n8n with Postgres backend, expose at n8n.thecol.in behind CF Access base scope, secrets via SOPS"`
+**Usage:** `claude-plan-review --phase 1 --intent "deploy n8n with Postgres backend, expose at n8n.thecol.in behind CF Access base scope, secrets via SOPS"`
 
 Catches individually-reasonable sudo sequences that add up to a regression (`claude-plan-review --phase <id> --intent "<plan>"`). Loads `SOURCE_OF_TRUTH=/home/claude/homelab/thecolinsourceoftruth.md`, sends plan (untrusted data in `<plan>` tags) to local Qwen3-14B and cloud Haiku 4.5 (60 s timeout), each returning strict JSON `{"decision": "APPROVE|REVISE|ESCALATE", "reason": "...", "checks": [{"item": "...", "result": "PASS|FAIL"}]}`.
 
@@ -233,7 +233,7 @@ Automated: `CLAUDE_PUBKEY="ssh-ed25519 ..." sudo bash install-claude-build-kit.s
 - At start of each phase/significant deployment: `claude-plan-review --phase <id> --intent "<one-paragraph plan>"`; REVISE -> revise; ESCALATE -> wait for Colin.
 - **Typical 4-hour session:** ~60% Tier A (silent, logged); ~35% Tier B both-APPROVE; ~3% Tier B disagreement -> escalation; ~2% Tier C -> immediate escalation. ~5-10 escalations, mostly 30 s of "type approve".
 - **Review:** `sudo tail -f /var/log/claude-build-reviewer.log`; `sudo cat /var/log/claude-plan-review.log`; `sudo ausearch -k claude_root_exec -ts today`; sudo I/O in `/var/log/sudo-io/claude-claude/`.
-- Unanswered Tier B prompt times out with SSH session; command rejected, Claude tries another approach.
+- Unanswered blocking terminal prompt (Tier B or Tier C escalation) times out with the SSH session; the command is rejected (fail-closed, never auto-approved). This is per-command and is not a decision_queue row, so the orchestration-playbook §7 expiry table does not apply to it. Claude tries another approach.
 
 ## 12. Failure modes and what to do
 

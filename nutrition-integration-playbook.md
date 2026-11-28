@@ -3,7 +3,7 @@
 Local-first food pipeline: four input paths -> `food_log` (Gideon_AI) -> `biometric_daily` rollup (BP, sleep, medication adherence); sodium is the headline goal.
 Companion to `thecolinsourceoftruth.md`, `biometrics-integration-playbook.md`, `receipt-workflow-playbook.md`.
 
-**Status:** v1.0 (2026-05-21). Spec ready. Deploys after biometrics Phase B3 is live (needs Postgres + n8n + HA spine). Sodium is the top BP lever (biometrics §B9-B10).
+**Status:** v1.0 (2026-05-21). Spec ready. Deploys after `biometrics-integration-playbook.md` Phase B3 is live (needs Postgres + n8n + HA spine). Sodium is the top BP lever (biometrics §B9-B10). Builds in SoT Phase 5 (N1-N11 are its sub-phases).
 
 ## Table of contents
 
@@ -40,7 +40,7 @@ Companion to `thecolinsourceoftruth.md`, `biometrics-integration-playbook.md`, `
    "What did I eat the days my BP was flagged?"
 ```
 
-- **Added:** OFF + USDA mirrors on coliNAS; 3 tables; 5 n8n workflows (router, barcode-extractor, label-OCR-extractor, receipt-lookup, photo+VLM); HA Companion shortcuts "Log food (barcode)", "Log food (label photo)", "Log food (dish photo)"; food tools in `mcp-biometrics` worker (no new subdomain); optional tiny webhook receiver for Mealie cook-events (3 lines of Node).
+- **Added:** OFF + USDA mirrors on coliNAS; 3 tables; 6 n8n workflows (router, mealie cook-event (N2.3), barcode, label-OCR, receipt, photo+VLM); HA Companion shortcuts "Log food (barcode)", "Log food (label photo)", "Log food (dish photo)"; food tools in `mcp-biometrics` worker (no new subdomain); optional tiny webhook receiver for Mealie cook-events (3 lines of Node).
 - **Reused:** Postgres, n8n, HA + Companion, Mealie (Productivity subdomain), Paperless-ngx + receipt pipeline (Phase 4), Open WebUI + local Qwen3-14B, Qwen-VL on Gideon_AI / Gideon_Beast (Phase 2 stretch, path D only), mcp-biometrics, coliNAS, Restic (food tables ride pg_dump).
 - **Non-dependencies:** Cronometer cloud, MyFitnessPal (replaced); LogMeal / Bitesnap / Foodvisor cloud APIs (S2 LLM hops, violates §7.2).
 
@@ -168,7 +168,7 @@ Mirrors on coliNAS, served over NFS; no internet roundtrip for the 95% case.
 ### N1.1 OpenFoodFacts mirror
 
 ```bash
-# On coliNAS, in /mnt/data/nutrition/openfoodfacts/
+# On coliNAS, in /mnt/storage/nutrition/openfoodfacts/
 wget https://static.openfoodfacts.org/data/openfoodfacts-mongodbdump.gz
 gunzip openfoodfacts-mongodbdump.gz
 # Restore into a Mongo container OR convert to Postgres
@@ -183,8 +183,8 @@ wget https://static.openfoodfacts.org/data/openfoodfacts-products.jsonl.gz
 
 # 2. Run loader (a small Python script on Gideon_AI):
 python3 openfoodfacts_loader.py \
-    --input /mnt/coliNAS/nutrition/openfoodfacts-products.jsonl.gz \
-    --postgres-uri postgres://gideon@localhost/receipts \
+    --input /mnt/storage/nutrition/openfoodfacts-products.jsonl.gz \
+    --postgres-uri postgres://receipts@localhost/receipts \
     --table openfoodfacts_products
 ```
 
@@ -195,7 +195,7 @@ python3 openfoodfacts_loader.py \
 Quarterly dumps; mirror at install, refresh quarterly via n8n cron.
 
 ```bash
-# On coliNAS, in /mnt/data/nutrition/usda/
+# On coliNAS, in /mnt/storage/nutrition/usda/
 wget https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_csv_2024-10-31.zip
 unzip FoodData_Central_csv_2024-10-31.zip
 
@@ -451,7 +451,7 @@ See `thecolinsourceoftruth.md` §7.1 / §7.2.
 - **LiteLLM:** any call with `food_log`/`food_clarification` in context stays on local Qwen3-14B, never escalates; pinned per §7.2. Clarification flow + Path D VLM both local, never cloud.
 - **Retention:** `food_log` indefinite (small, trend value); `food_cache` refresh-on-stale; `food_clarification` 90 days after `completed_at`; mirrors refresh as mirrors.
 - **Right-to-delete:** `DELETE FROM food_log; DELETE FROM food_clarification; DELETE FROM food_cache;` (optionally drop public mirror tables).
-- **Backup:** `pg_dump receipts` includes food tables; public mirror tables excludable from offsite (re-downloadable).
+- **Backup:** `pg_dump receipts` includes food tables; public mirror tables MUST be excluded from the offsite pg_dump (`--exclude-table=openfoodfacts_products --exclude-table=usda_food --exclude-table=usda_nutrient_value`); SoT backup diagram says NOT backed up offsite.
 
 ## 15. What works, what's fragile
 
@@ -479,7 +479,7 @@ N1 mirrors 2-3h (download + loader) · N2 Mealie 2h (webhook + n8n + recipe link
 ## 16. Deployment order
 
 1. **N1 first** — mirrors before any path resolves lookups.
-2. **N3 (Paths A+B)** — Mealie + barcode/label; highest value, lowest complexity; ship together as MVP.
+2. **N2 + N3 (Paths A+B)** — Mealie + barcode/label; highest value, lowest complexity; ship together as MVP.
 3. **N4 (Path C)** — once Phase 4 receipt pipeline is live.
 4. **N5 (Path D)** — only after VLM (Phase 2 stretch); skip if never built.
 5. **N6 (routing)** incrementally with each path; **N7 (clarification)** with B-label-OCR and D.
