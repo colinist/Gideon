@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # /usr/local/bin/revoke-claude-sudo
 # ============================================================================
-# Run at the end of EACH build phase (SoT §12.2), or after any maintenance window (and whenever you decide
+# Run at the end of EACH build phase (architecture/12-build-execution.md §12.2), or after any maintenance window (and whenever you decide
 # operations have stabilized). This rescinds Claude Code's elevated build
 # privileges and verifies the rescission worked.
 #
@@ -109,7 +109,7 @@ echo "============================================================"
 echo "REVOCATION COMPLETE"
 echo "============================================================"
 echo ""
-echo "Recommended follow-up actions (per source of truth §7.5):"
+echo "Recommended follow-up actions (per architecture/07-data-governance-privacy.md §7.5):"
 echo ""
 echo "  1. Rotate YOUR sudo password — you typed it many times during"
 echo "     the build. Run: passwd"
@@ -121,7 +121,7 @@ echo ""
 echo "  3. Run a final Falco + auditd review of the build window to look"
 echo "     for any anomalies you might have missed during deployment."
 echo ""
-echo "  4. Record this phase as complete in the thecolinsourceoftruth.md header Status line and the"
+echo "  4. Record this phase as complete in the architecture/00-overview-and-phases.md header Status line and the"
 echo "     build window closed."
 echo ""
 echo "Backup of revoked sudoers: $BACKUP"

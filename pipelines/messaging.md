@@ -1,10 +1,10 @@
 # Messaging Integration Playbook
 
-Unified messaging archive (WhatsApp, Google Messages SMS + RCS) via self-hosted Matrix bridges -> Postgres, bge-m3 semantic search, Whisper voice-note transcription on Gideon_Beast, cross-domain joins via `ai.thecol.in`. Companion to `thecolinsourceoftruth.md`, `receipt-workflow-playbook.md`.
+Unified messaging archive (WhatsApp, Google Messages SMS + RCS) via self-hosted Matrix bridges -> Postgres, bge-m3 semantic search, Whisper voice-note transcription on Gideon_Beast, cross-domain joins via `ai.thecol.in`. Companion to `architecture/`, `pipelines/receipts.md`.
 
 **Status:** Spec ready. Builds in SoT Phase 6 (M1-M9 are its sub-phases). Deploys after receipt playbook Phase D (Postgres + Metabase) is live (shares Postgres on Gideon_AI).
 
-**Privacy:** class S2 (SoT §7.1), strictest: never external, excluded from Sheets sync, Tailscale + CF Access only, encrypted at rest, "sensitive scope" in MCP wrapper (§12).
+**Privacy:** class S2 (`architecture/07-data-governance-privacy.md` §7.1), strictest: never external, excluded from Sheets sync, Tailscale + CF Access only, encrypted at rest, "sensitive scope" in MCP wrapper (§12).
 
 ## Table of contents
 
@@ -395,7 +395,7 @@ bge-m3 embed computed by n8n / MCP wrapper at query time, not Postgres. **M8.6 d
 
 ### Estimated build time
 
-M1 2-3h; M2 1-2h; M3 1-2h; M4 4-6h (meatiest); M5 2-3h; M6 30 min + ongoing; M7 3-4h; M8 1h; M9 1-2h. **Total ~15-23h active, 3-4 weekends.** (serial, pre-multi-agent manual estimate from 2026-05-03; the Phase 6 budget in thecolinsourceoftruth.md Phase model / §12.3 is authoritative)
+M1 2-3h; M2 1-2h; M3 1-2h; M4 4-6h (meatiest); M5 2-3h; M6 30 min + ongoing; M7 3-4h; M8 1h; M9 1-2h. **Total ~15-23h active, 3-4 weekends.** (serial, pre-multi-agent manual estimate from 2026-05-03; the Phase 6 budget in `architecture/` Phase model / §12.3 is authoritative)
 
 ### Estimated ongoing cost
 

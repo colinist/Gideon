@@ -1,9 +1,9 @@
 # Nutrition Integration Playbook
 
 Local-first food pipeline: four input paths -> `food_log` (Gideon_AI) -> `biometric_daily` rollup (BP, sleep, medication adherence); sodium is the headline goal.
-Companion to `thecolinsourceoftruth.md`, `biometrics-integration-playbook.md`, `receipt-workflow-playbook.md`.
+Companion to `architecture/`, `pipelines/biometrics.md`, `pipelines/receipts.md`.
 
-**Status:** v1.0 (2026-05-21). Spec ready. Deploys after `biometrics-integration-playbook.md` Phase B3 is live (needs Postgres + n8n + HA spine). Sodium is the top BP lever (biometrics §B9-B10). Builds in SoT Phase 5 (N1-N11 are its sub-phases).
+**Status:** v1.0 (2026-05-21). Spec ready. Deploys after `pipelines/biometrics.md` Phase B3 is live (needs Postgres + n8n + HA spine). Sodium is the top BP lever (`pipelines/biometrics.md` §B9-§B10). Builds in SoT Phase 5 (N1-N11 are its sub-phases).
 
 ## Table of contents
 
@@ -444,7 +444,7 @@ Two Metabase dashboards:
 
 ## 14. Phase N11 — Privacy hardening
 
-See `thecolinsourceoftruth.md` §7.1 / §7.2.
+See `architecture/07-data-governance-privacy.md` §7.1 / §7.2.
 
 - **Classes:** `food_log` S2; `food_cache` S0; `food_clarification` S2; `openfoodfacts_products`/`usda_food`/`usda_nutrient_value` S0.
 - **Network:** nutrition-DB lookups (OFF/USDA local, Nutritionix cloud) NOT S2/S3 egress, no per-call grant, logged in `mcp_audit`. Image uploads (B/D) stay on Tailnet -> Gideon_AI; photos on coliNAS, LUKS-encrypted.

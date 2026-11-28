@@ -1,12 +1,12 @@
 # Claude Code Permissions Playbook (BUILD-PHASE ONLY)
 
-Gate 1 (Claude Code tool permissions) build config; tears down to narrow config. Companion to `build-kit-playbook.md`, `orchestration-playbook.md`, `thecolinsourceoftruth.md` §7.6 / §12.
+Gate 1 (Claude Code tool permissions) build config; tears down to narrow config. Companion to `build/build-kit.md`, `build/orchestration.md`, `architecture/07-data-governance-privacy.md` §7.6, `architecture/12-build-execution.md` §12.
 
 **Status:** Spec ready 2026-05-21. Apply in Phase 1 with the build kit (§12), before any Phase 2 work; tear down per §11 at the end of the last phase built (typically 7; Phase 8 is optional).
 
-**Scope.** BUILD-TIME only (granted at start, revoked at end, like `build-kit-playbook.md`); post-build uses §10. Leaving it = audit-surface risk (`thecolinsourceoftruth.md` §7.6, §14).
+**Scope.** BUILD-TIME only (granted at start, revoked at end, like `build/build-kit.md`); post-build uses §10. Leaving it = audit-surface risk (`architecture/07-data-governance-privacy.md` §7.6, `architecture/14-dont-list.md` §14).
 
-**Naming.** Distinct from the Gideon_AI sudo allowlist layer (`build-kit-playbook.md`). **Both needed during build**; confusing them is the top mistake.
+**Naming.** Distinct from the Gideon_AI sudo allowlist layer (`build/build-kit.md`). **Both needed during build**; confusing them is the top mistake.
 
 ## Table of contents
 
@@ -14,16 +14,16 @@ Gate 1 (Claude Code tool permissions) build config; tears down to narrow config.
 
 ## 1. Problem statement and the two-gate model
 
-- **Problem:** users approve ~93% of prompts (Anthropic): fatigue, no safety. Phase 2 alone ~20-28 h agent time (SoT §12.3) = hundreds of taps, tripling build time.
-- Post-build mostly vanishes (self-healing n8n + Qwen3-14B + runbooks, `thecolinsourceoftruth.md` §6.5): broad during build, narrow after.
+- **Problem:** users approve ~93% of prompts (Anthropic): fatigue, no safety. Phase 2 alone ~20-28 h agent time (`architecture/12-build-execution.md` §12.3) = hundreds of taps, tripling build time.
+- Post-build mostly vanishes (self-healing n8n + Qwen3-14B + runbooks, `architecture/06-cross-machine-systems.md` §6.5): broad during build, narrow after.
 - Does NOT solve it: `CLAUDE.md`/system-prompt instructions to skip checks (runtime enforces); Claude learning tolerance.
 - Solves it: `allowedTools` in `.claude/settings.json`; optional Auto mode (§5); `--dangerously-skip-permissions` only in sandboxed envs (never Gideon_AI or work laptop).
 
 **Two gates during build:**
 
 - **Gate 1 = `allowedTools`**: work laptop `.claude/settings.json`; Gideon_AI `~/.claude/settings.json` (`claude` user, uid 1001).
-- **Gate 2 = sudo allowlist + Tier A/B/C reviewer** (`claude-sudo` -> `claude-build-reviewer`), Gideon_AI, build phases only; `build-kit-playbook.md`.
-- Gate 2 is revoked at the end of EVERY phase (build-kit-playbook §13); at end of build Gate 1 is narrowed, not removed (§10-11).
+- **Gate 2 = sudo allowlist + Tier A/B/C reviewer** (`claude-sudo` -> `claude-build-reviewer`), Gideon_AI, build phases only; `build/build-kit.md`.
+- Gate 2 is revoked at the end of EVERY phase (`build/build-kit.md` §13); at end of build Gate 1 is narrowed, not removed (§10-11).
 
 ## 2. What an `allowedTools` config can and can't do
 
@@ -45,11 +45,11 @@ Gate 1 (Claude Code tool permissions) build config; tears down to narrow config.
 
 ## 3. The Gideon build-time project config — `.claude/settings.json`
 
-At the **project repo root** (with `thecolinsourceoftruth.md`). Version-controlled; replaced by §10 version at build end, not deleted.
+At the **project repo root** (with `architecture/`). Version-controlled; replaced by §10 version at build end, not deleted.
 
 ```json
 {
-  "_comment": "Build-phase allowedTools per claude-code-permissions-playbook.md §3. Replace with §10 post-build config when build completes.",
+  "_comment": "Build-phase allowedTools per build/claude-code-permissions.md §3. Replace with §10 post-build config when build completes.",
   "allowedTools": [
     "Read",
     "Write",
@@ -179,11 +179,11 @@ At the **project repo root** (with `thecolinsourceoftruth.md`). Version-controll
 
 ## 4. Per-host extensions (build-time on Gideon_AI)
 
-The `claude` user (uid 1001, `build-kit-playbook.md` §10) needs **additional** patterns at `/home/claude/.claude/settings.json`. **Not in project repo** (host-specific); keep in host config backup. **Deleted at end of build per §11, not replaced** (the `claude` user persists with zero sudo; only this settings file is removed).
+The `claude` user (uid 1001, `build/build-kit.md` §10) needs **additional** patterns at `/home/claude/.claude/settings.json`. **Not in project repo** (host-specific); keep in host config backup. **Deleted at end of build per §11, not replaced** (the `claude` user persists with zero sudo; only this settings file is removed).
 
 ```json
 {
-  "_comment": "Build-phase only. Delete at end of build per claude-code-permissions-playbook.md §11.",
+  "_comment": "Build-phase only. Delete at end of build per build/claude-code-permissions.md §11.",
   "allowedTools": [
     "Bash(docker compose -f /opt/stacks/*/docker-compose.yml ps*)",
     "Bash(docker compose -f /opt/stacks/*/docker-compose.yml logs*)",
@@ -215,7 +215,7 @@ The `claude` user (uid 1001, `build-kit-playbook.md` §10) needs **additional** 
 }
 ```
 
-Critical: **`Bash(claude-sudo*)`** runs `claude-sudo` unprompted, entering `claude-build-reviewer` (Tier A/B/C, `build-kit-playbook.md` §6). **Gate 1 passes to Gate 2; Gate 2 reviews.**
+Critical: **`Bash(claude-sudo*)`** runs `claude-sudo` unprompted, entering `claude-build-reviewer` (Tier A/B/C, `build/build-kit.md` §6). **Gate 1 passes to Gate 2; Gate 2 reviews.**
 
 ## 5. Auto mode as a complementary layer (build-time)
 
@@ -297,7 +297,7 @@ Add surprises; remove dead entries.
 
 ```json
 {
-  "_comment": "Post-build maintenance config per claude-code-permissions-playbook.md §10. Replace with §3 build-time config only during an explicit re-grant for upgrade work.",
+  "_comment": "Post-build maintenance config per build/claude-code-permissions.md §10. Replace with §3 build-time config only during an explicit re-grant for upgrade work.",
   "allowedTools": [
     "Read",
     "Glob",
@@ -367,7 +367,7 @@ Read/diagnose/recommend only. When Colin acts on a recommendation, the action it
 
 ## 11. Teardown procedure at end of build
 
-Run **at end of last phase built** (typically 7, possibly 8); Gate 1 counterpart of `build-kit-playbook.md` §9 (per-phase revoke) / §13.
+Run **at end of last phase built** (typically 7, possibly 8); Gate 1 counterpart of `build/build-kit.md` §9 (per-phase revoke) and `build/build-kit.md` §13.
 
 ### Step 1 — Replace the project config
 
@@ -376,7 +376,7 @@ cd /path/to/gideon-project-repo
 cp .claude/settings.json .claude/settings.build.json.bak
 # paste §10 JSON into .claude/settings.json
 git add .claude/settings.json .claude/settings.build.json.bak
-git commit -m "claude code: tear down build-time allowlist, install post-build maintenance config per claude-code-permissions-playbook.md §10-11"
+git commit -m "claude code: tear down build-time allowlist, install post-build maintenance config per build/claude-code-permissions.md §10-11"
 git push
 ```
 
@@ -407,7 +407,7 @@ If enabled (§5):
 
 ### Step 5 — Update build status
 
-Record the build-end date and teardown in the `thecolinsourceoftruth.md` header **Status:** line so the next person knows the lifecycle state.
+Record the build-end date and teardown in the `architecture/` header **Status:** line so the next person knows the lifecycle state.
 
 ### What's been undone vs what stays
 
@@ -419,7 +419,7 @@ Record the build-end date and teardown in the `thecolinsourceoftruth.md` header 
 New build work (e.g. Phase 8 polish, major n8n rewrite, a new service outside the 8-phase model):
 
 1. Revert `.claude/settings.json` to the §3 config for the duration
-1. Re-install build-kit per `build-kit-playbook.md` for the affected phase
+1. Re-install build-kit per `build/build-kit.md` for the affected phase
 1. Do the work
 1. Tear back down per §11
 
@@ -434,7 +434,7 @@ cd /path/to/gideon-project-repo
 mkdir -p .claude
 # Paste §3 block into .claude/settings.json
 git add .claude/settings.json
-git commit -m "claude code: install build-time allowedTools config per claude-code-permissions-playbook.md §3"
+git commit -m "claude code: install build-time allowedTools config per build/claude-code-permissions.md §3"
 ```
 
 Restart sessions.
@@ -465,10 +465,10 @@ Allowlisted prompts: check JSON/path. Non-allowlisted does NOT prompt: wrong fil
 
 ## Cross-references
 
-- `build-kit-playbook.md`: Gate 2, per-phase lifecycle
-- `orchestration-playbook.md`: multi-agent model
-- `thecolinsourceoftruth.md` §7.6 (privileged-command review), §12 (execution model), §14 (DON'T list, stale-allowlist risk)
+- `build/build-kit.md`: Gate 2, per-phase lifecycle
+- `build/orchestration.md`: multi-agent model
+- `architecture/07-data-governance-privacy.md` §7.6 (privileged-command review), `architecture/12-build-execution.md` §12 (execution model), `architecture/14-dont-list.md` §14 (DON'T list, stale-allowlist risk)
 - Permissions docs: https://docs.claude.com/en/docs/claude-code/overview
 - Auto mode (March 2026): https://www.anthropic.com/engineering/claude-code-auto-mode
 
-*Last built: 2026-05-21; listed in the `thecolinsourceoftruth.md` doc set.*
+*Last built: 2026-05-21; listed in the `architecture/` doc set.*

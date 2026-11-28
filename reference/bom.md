@@ -1,6 +1,6 @@
 # Gideon — Bill of Materials & Identifiers
 
-**Purpose:** single canonical reference for hardware identifiers, network addressing, user accounts, and physical mappings. Companion to `thecolinsourceoftruth.md` (architecture; build state in its header Status line).
+**Purpose:** single canonical reference for hardware identifiers, network addressing, user accounts, and physical mappings. Companion to `architecture/` (architecture; build state in its header Status line).
 
 **Last updated:** 2026-07-19 (Phase-5/BP patch set; Gideon_AI OS Debian 13 Trixie)
 **Update protocol:** when a value changes (IP reservation, MAC, hostname rename, drive swap, etc.), update the relevant row and bump the date.
@@ -11,7 +11,7 @@
 
 | Role | Hostname | Model | CPU | RAM | Storage (system) | OS | Notes |
 |---|---|---|---|---|---|---|---|
-| Always-on backbone | `gideon-ai` (display: `Gideon_AI`) | Minisforum AI X1 Pro-370 | Ryzen AI 9 HX 370 (12C/24T, Zen 5) | 64GB DDR5-5600 | 1TB NVMe (3× M.2 slots) | Debian 13 (Trixie) + LUKS *(install pending Phase 1)* | **Delivered + smoke-tested 2026-05-14.** Order MS69014. Primary build surface from Phase 1. **Trixie (kernel 6.12) not Bookworm: HX 370 / 890M / MediaTek WiFi 7 need it (2026-07-19).** Install: `PHASE1-INSTALL-RUNBOOK.md` + `gideon-phase0-setup.sh`. |
+| Always-on backbone | `gideon-ai` (display: `Gideon_AI`) | Minisforum AI X1 Pro-370 | Ryzen AI 9 HX 370 (12C/24T, Zen 5) | 64GB DDR5-5600 | 1TB NVMe (3× M.2 slots) | Debian 13 (Trixie) + LUKS *(install pending Phase 1)* | **Delivered + smoke-tested 2026-05-14.** Order MS69014. Primary build surface from Phase 1. **Trixie (kernel 6.12) not Bookworm: HX 370 / 890M / MediaTek WiFi 7 need it (2026-07-19).** Install: `build/phase1-install-runbook.md` + `gideon-phase0-setup.sh`. |
 | On-demand GPU | `gideon-beast` (display: `Gideon_Beast`) | NUC11 Beast Canyon | i9-11900KB (8C/16T) | 64GB | Samsung 980 Pro 500GB (boot) + Kingston NV2 1TB (data/games) | Bazzite-GNOME-Nvidia *(reformat pending; currently running as `colinseum`)* | RTX 3080 10GB. At 192.168.50.70, MAC `1C:69:7A:D3:87:75`. Sunshine game-stream host. |
 | Storage | `colinas` (display: `coliNAS`) | UGREEN DXP8800 Plus | i5-1235U | 8GB DDR5 (factory) | 128GB nominal (≈119.2GiB) internal NVMe | UGOS Pro | 8-bay, 2× 10GbE. Hostname lowercase `colinas` (2026-05). UGOS doesn't provision `/home`; chdir error on login is a known quirk, ignore. |
 
@@ -21,7 +21,7 @@
 
 ## 2. Drives (coliNAS)
 
-**Slot convention (locked):** slots 1–6 reserved for data drives, slots 7–8 reserved for parity. Bottom = parity (visual mnemonic). Growth path (matches SoT §4): 5th drive → slot 8 (2nd parity, 3+2); 6th → slot 4 (data, 4+2); 7th → slot 5 (data, 5+2); 8th → slot 6 (data, 6+2 final).
+**Slot convention (locked):** slots 1–6 reserved for data drives, slots 7–8 reserved for parity. Bottom = parity (visual mnemonic). Growth path (matches `architecture/04-colinas-stack.md` §4): 5th drive → slot 8 (2nd parity, 3+2); 6th → slot 4 (data, 4+2); 7th → slot 5 (data, 5+2); 8th → slot 6 (data, 6+2 final).
 
 | Slot | Linux dev | Serial | Model | Capacity | Role | Status |
 |---|---|---|---|---|---|---|
@@ -96,7 +96,7 @@ Guest/IoT subnet 192.168.101.0/24 (isolation pattern — keep IoT off the main n
 |---|---|---|
 | Domain | `thecol.in` | Registered via Google Workspace fronting GoDaddy (2-layer). Cloudflare Registrar can't take `.in`. Migration to Porkbun/Namecheap is Phase 8 cleanup. |
 | DNS | Cloudflare | Primary |
-| Email identity | `colin@thecol.in` | Identity perimeter: Vaultwarden passkeys + Authy TOTP, **no hardware key** (see §5, source-of-truth §7.5). |
+| Email identity | `colin@thecol.in` | Identity perimeter: Vaultwarden passkeys + Authy TOTP, **no hardware key** (see §5, `architecture/07-data-governance-privacy.md` §7.5). |
 
 ---
 
@@ -104,10 +104,10 @@ Guest/IoT subnet 192.168.101.0/24 (isolation pattern — keep IoT off the main n
 
 | Machine | Username | Role | Auth | Notes |
 |---|---|---|---|---|
-| `colinas` (UGOS Pro) | `colinist` | Admin | Password + SSH (key TBD) | Default `/home` not provisioned (UGOS quirk), ignore. Gideon_AI -> colinas SSH is key auth only (thecolinsourceoftruth.md §4: SSH key auth, root login disabled). Account and key for the apcupsd shutdown call (thecolinsourceoftruth.md §4 Power management, line 556) and for any Claude NFS/Docker access (line 1243) are not specified in any doc; needs Colin decision before generating keys or sudoers rules. |
+| `colinas` (UGOS Pro) | `colinist` | Admin | Password + SSH (key TBD) | Default `/home` not provisioned (UGOS quirk), ignore. Gideon_AI -> colinas SSH is key auth only (`architecture/04-colinas-stack.md` §4: SSH key auth, root login disabled). Account and key for the apcupsd shutdown call (`architecture/04-colinas-stack.md` §4 Power management, line 556) and for any Claude NFS/Docker access (line 1243) are not specified in any doc; needs Colin decision before generating keys or sudoers rules. |
 | `gideon-ai` (Debian) | TBD | Build-time + ongoing | TBD | Set during Phase 1 install. Separate `claude` user (uid 1001) for build kit per build-kit-playbook. |
 | `gideon-beast` (Bazzite) | TBD | Steam + workloads | TBD | Set during Bazzite install |
-| — (cloud account) | `colinist@gmail.com` | Personal Google, **Fitbit pairing only** (Workspace identity can't use Fitbit) | Authy TOTP | Single-purpose: no email use, no SSO. Recovery email = `colin@thecol.in`. Biometrics playbook §2 / §B8.9. Audit quarterly per §7.11. |
+| — (cloud account) | `colinist@gmail.com` | Personal Google, **Fitbit pairing only** (Workspace identity can't use Fitbit) | Authy TOTP | Single-purpose: no email use, no SSO. Recovery email = `colin@thecol.in`. `pipelines/biometrics.md` §2 / §B8.9. Audit quarterly per `architecture/07-data-governance-privacy.md` §7.11. |
 
 Naming: colin-prefixed namespace (`colin@thecol.in`, `coliNAS`/`colinas`, `colinist` UGOS user, `colinseum` = Beast's pre-reformat name); `Gideon_*` for homelab compute machines. Two distinct `colinist` identities: UGOS admin user and the single-purpose `colinist@gmail.com` Google account for Fitbit; same string, unrelated.
 
@@ -118,7 +118,7 @@ Naming: colin-prefixed namespace (`colin@thecol.in`, `coliNAS`/`colinas`, `colin
 | Item | Model | Role | Notes |
 |---|---|---|---|
 | UPS | APC Back-UPS Pro BR1500MS2 | Coordinated shutdown via apcupsd | 1500VA / 900W pure sine. USB to Gideon_AI. |
-| **BP monitor** | **Omron Evolv** *(exact model + firmware TBD at first pairing)* | **Blood pressure capture → Omron Connect → Google Fit → Health Connect → Gideon_AI** | **Bluetooth pair to Pixel Fold. Phase 5. Flow per biometrics playbook §B1.3 / §B9. S3 medical data, §7.3 governance.** |
+| **BP monitor** | **Omron Evolv** *(exact model + firmware TBD at first pairing)* | **Blood pressure capture → Omron Connect → Google Fit → Health Connect → Gideon_AI** | **Bluetooth pair to Pixel Fold. Phase 5. Flow per `pipelines/biometrics.md` §B1.3 / §B9. S3 medical data, `architecture/07-data-governance-privacy.md` §7.3 governance.** |
 | **Smart scale** | **Deferred — manual entry for now** | **Body composition (weight + body fat)** | **Phase 5. Manual weight entry via Health Connect until revisited. Candidates: Withings Body+, Renpho Elis, Eufy P3.** |
 | 3D printer | Bambu Lab *(model TBD — X1C / P1S / A1?)* | LAN-only / developer mode | ha-bambulab + bambu-mcp + Bambu Studio (Flatpak). Phase 7. |
 
@@ -128,12 +128,12 @@ Naming: colin-prefixed namespace (`colin@thecol.in`, `coliNAS`/`colinas`, `colin
 |---|---|---|---|---|---|
 | Ring | *TBD model + count* | Required (Amazon, no local API) | HA via cloud API; data NOT persisted in Gideon | 7 | §7.12 accepted cloud exception; ntopng monitors egress |
 | Ecobee | *TBD model* | Cloud-pairing required; mostly local after | Official HA integration | 7 | §7.12 accepted cloud exception; cleaner local control than Ring |
-| Pixel Watch | *TBD model (1 / 2 / 3?)* | **Fitbit (under colinist@gmail.com) + Google Fit (under colin@thecol.in)** | Phase 5 biometrics pipeline | 5 | **S2/S3 data per §7.1. Fitbit workaround: biometrics playbook §2.** Also bridges ntfy approvals over Wear OS (tap-only, no S3 grants, §6.1). |
+| Pixel Watch | *TBD model (1 / 2 / 3?)* | **Fitbit (under colinist@gmail.com) + Google Fit (under colin@thecol.in)** | Phase 5 biometrics pipeline | 5 | **S2/S3 data per §7.1. Fitbit workaround: `pipelines/biometrics.md` §2.** Also bridges ntfy approvals over Wear OS (tap-only, no S3 grants, §6.1). |
 | Bambu printer | *TBD (see above row)* | LAN mode keeps local | ha-bambulab + bambu-mcp + Bambu Studio | 7 | Local mode locked |
 
 **Still needed from Colin to complete this table:** Ring model(s) + count (doorbell only? indoor? outdoor? how many?), Ecobee model (Premium / Smart / regular?), Pixel Watch generation, Bambu printer model, **Omron Evolv model + firmware (captured at first pairing)**.
 
-**FIDO2 hardware key: NONE — locked May 2026.** Identity perimeter: Vaultwarden passkeys + Authy TOTP + email magic link + Shamir 2-of-3 paper recovery. See `thecolinsourceoftruth.md` §7.5 (identity perimeter) and §15.
+**FIDO2 hardware key: NONE — locked May 2026.** Identity perimeter: Vaultwarden passkeys + Authy TOTP + email magic link + Shamir 2-of-3 paper recovery. See `architecture/07-data-governance-privacy.md` §7.5 (identity perimeter) and `architecture/15-open-questions.md` §15.
 
 ---
 
@@ -156,9 +156,9 @@ Naming: colin-prefixed namespace (`colin@thecol.in`, `coliNAS`/`colinas`, `colin
 | Tailscale | ⛔ Pending | Phase 1 | |
 | Last.fm | ⛔ Pending | Phase 1 | Music taste-signal feed |
 | ntfy (self-hosted) | ⛔ Pending deploy | Phase 1 | Four topics: alerts / incidents / digest / approvals |
-| Discord webhook | ⛔ Pending | Phase 1 | Fallback channel for non-S2/S3 alerts only (SoT §6.1, §3) |
+| Discord webhook | ⛔ Pending | Phase 1 | Fallback channel for non-S2/S3 alerts only (`architecture/06-cross-machine-systems.md` §6.1, §3) |
 | healthchecks.io | ⛔ Pending | Phase 1 | Free tier, dead-man's-switch |
-| **Fitbit (colinist@gmail.com)** | ⛔ Pending | Phase 5 | Personal Google account workaround; biometrics playbook §2 |
+| **Fitbit (colinist@gmail.com)** | ⛔ Pending | Phase 5 | Personal Google account workaround; `pipelines/biometrics.md` §2 |
 | **Omron Connect** | ⛔ Pending | Phase 5 | Required for Omron Evolv pairing; cloud sync to Google Fit |
 | **Nutritionix (free tier)** | ⛔ Pending | Phase 5 | Chain-restaurant nutrition; API key in Vaultwarden + n8n. Free tier 200 req/day sufficient; upgrade only if exceeded. |
 
@@ -186,4 +186,4 @@ Currently empty — services not yet deployed. Populate per service after deploy
 
 ---
 
-*Living document. Update inline as identifiers solidify. Companion to `thecolinsourceoftruth.md` (architecture + build state).*
+*Living document. Update inline as identifiers solidify. Companion to `architecture/` (architecture + build state).*

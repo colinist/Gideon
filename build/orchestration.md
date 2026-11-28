@@ -1,12 +1,12 @@
 # Orchestration Playbook — Cowork as orchestrator, minimum keyboard time
 
-Build-execution model minimizing Colin's keyboard time, preserving §7.6 trust + review. Companion to `thecolinsourceoftruth.md` and other playbooks.
+Build-execution model minimizing Colin's keyboard time, preserving §7.6 trust + review. Companion to `architecture/` and other playbooks.
 
 **Locked design constraints (May 2026):**
 - Async approval ~30 s via push-notification tap.
 - Cowork computer-use trust scope Tier 2: vendor signups + first-runs YES, payments + 2FA NO.
-- Total Colin taps ~55-80. You-time: `thecolinsourceoftruth.md` §12.3.
-- Cowork orchestrates, parallel Claude Code builders execute, paired checkers verify, reviewers gate, Colin approves via push. Locked pattern; do not relitigate. One dispatch per work unit (not per phase), max 3-4 concurrent builder+checker pairs (`thecolinsourceoftruth.md` §12.1; per-phase build-kit window §12.2).
+- Total Colin taps ~55-80. You-time: `architecture/12-build-execution.md` §12.3.
+- Cowork orchestrates, parallel Claude Code builders execute, paired checkers verify, reviewers gate, Colin approves via push. Locked pattern; do not relitigate. One dispatch per work unit (not per phase), max 3-4 concurrent builder+checker pairs (`architecture/12-build-execution.md` §12.1; per-phase build-kit window §12.2).
 
 ## Table of contents
 
@@ -16,10 +16,10 @@ Build-execution model minimizing Colin's keyboard time, preserving §7.6 trust +
 
 Every human step closes in <=30 s phone tap; Cowork pings only for genuine decisions, status goes to a passive dashboard.
 
-Cast: see `thecolinsourceoftruth.md` §12.1. Talks to Colin:
+Cast: see `architecture/12-build-execution.md` §12.1. Talks to Colin:
 - **Cowork:** only on `gideon-approvals`.
 - **Builders (Claude Code, N parallel, default cap 3-4):** never; escalate via Cowork. Deploy on Gideon_AI/Gideon_Beast under sudoers allowlist (§7.6); never self-certify.
-- **Checkers (paired 1:1):** never. Verify artifact matches spec, Uptime Kuma probe green, no §7 / §14 DON'T violation, no plaintext secrets; REJECT bounces to builder.
+- **Checkers (paired 1:1):** never. Verify artifact matches spec, Uptime Kuma probe green, no `architecture/07-data-governance-privacy.md` §7 / `architecture/14-dont-list.md` §14 DON'T violation, no plaintext secrets; REJECT bounces to builder.
 - **Gates (reviewer agents, §7.6 Tier A/B/C, plan reviewer):** only Tier C, plan-review ESCALATE, reviewer disagreement.
 - **Colin:** tap-yes on push, ~30 s SLA.
 
@@ -41,7 +41,7 @@ Handoff one-way: Cowork -> Code programmatic via Dispatch (Anthropic-supported),
 | **Identity perimeter ceremonies** | Vaultwarden master, Authy backup password, Shamir-split paper handling, Tailnet Lock signing | ~5 ceremonies |
 | **Recovery code printing + safe deposit box trip** | | One-shot |
 
-**Total target: ~55-80 taps (per-phase table + build-kit ceremony).** Hours: `thecolinsourceoftruth.md` §12.3.
+**Total target: ~55-80 taps (per-phase table + build-kit ceremony).** Hours: `architecture/12-build-execution.md` §12.3.
 
 ### Delegated to Cowork (computer-use, no Colin tap unless escalation)
 
@@ -69,7 +69,7 @@ Handoff one-way: Cowork -> Code programmatic via Dispatch (Anthropic-supported),
 
 ### Each work unit gets a `dispatch:` block
 
-Cowork parses it to spin up builder + paired checker. Per-phase dependency DAG: independent units concurrent (cap 3-4 pairs), serialize only on real dependencies; phase boundaries are hard sync points (`thecolinsourceoftruth.md` §12.1).
+Cowork parses it to spin up builder + paired checker. Per-phase dependency DAG: independent units concurrent (cap 3-4 pairs), serialize only on real dependencies; phase boundaries are hard sync points (`architecture/12-build-execution.md` §12.1).
 
 ```yaml
 dispatch:
@@ -85,7 +85,7 @@ dispatch:
   code_dispatch:
     prompt: |
       Deploy Tier 2 MCP wrappers for: Overseerr, Bazarr, qBittorrent, SABnzbd
-      (Phase 2 set per thecolinsourceoftruth.md Phase 2; personal-data wrappers wait for Phase 3 check-in plumbing; Spoolman is Phase 7; Immich deferred). Use the wrapper template from
+      (Phase 2 set per architecture/ Phase 2; personal-data wrappers wait for Phase 3 check-in plumbing; Spoolman is Phase 7; Immich deferred). Use the wrapper template from
       /opt/homelab/mcp-templates/. Each wrapper:
         - Cloudflare Worker, deployed via wrangler
         - Cloudflare Access policy = base scope only (no sensitive tag)
@@ -94,8 +94,8 @@ dispatch:
         - Update Homepage YAML with new tile
       Run claude-plan-review --phase 2 first.
     files_in_context:
-      - /home/claude/homelab/thecolinsourceoftruth.md
-      - /home/claude/homelab/playbooks/build-kit-playbook.md
+      - /home/claude/homelab/architecture/
+      - /home/claude/homelab/build/build-kit.md
       - /opt/homelab/mcp-templates/*.ts
     expected_completion_signal: "WORK UNIT arr-media-mcps COMPLETE"
     timeout: "4h"
@@ -137,7 +137,7 @@ Don't design assuming a reverse bridge.
 
 ## 5. Push-notification design — the four lanes
 
-Four ntfy topics per `thecolinsourceoftruth.md` §6.1 (locked); the build-decision lane is `gideon-approvals`. Severity Tier 1/2/3 is defined in `thecolinsourceoftruth.md` §3 Monitoring.
+Four ntfy topics per `architecture/06-cross-machine-systems.md` §6.1 (locked); the build-decision lane is `gideon-approvals`. Severity Tier 1/2/3 is defined in `architecture/03-gideon-ai-stack.md` §3 Monitoring.
 
 | Lane | Topic | Sound | Latency expectation | Examples |
 |---|---|---|---|---|
@@ -187,7 +187,7 @@ Each unit is one of four patterns; a phase mixes all.
 ### Pattern B — Cowork-driven UI with payment escalation (Colin involvement: 1-3 taps)
 - **B:** Cowork fills forms, Colin types card at payment, Cowork resumes. E.g. Phase 1 vendor signups, Plex first-run, HA onboarding, Wizarr.
 ### Pattern C — Identity ceremony (Colin involvement: full ceremony, no delegation)
-- **C:** Vaultwarden master, Authy enrollment, Shamir-splitting paper, Tailnet Lock signing, passkey enrollment; per-phase build-kit grant/revoke. E.g. Phase 1 identity setup (source of truth §13).
+- **C:** Vaultwarden master, Authy enrollment, Shamir-splitting paper, Tailnet Lock signing, passkey enrollment; per-phase build-kit grant/revoke. E.g. Phase 1 identity setup (`architecture/13-pre-deployment-tasks.md` §13).
 ### Pattern D — Reviewer-mediated execution (Colin involvement: only on escalation)
 - **D:** default for every builder unit; command reviewer + plan-review automatic; Colin only on Tier C match, reviewer disagreement, plan-review escalation. E.g. any Compose/system-config unit.
 
@@ -206,7 +206,7 @@ A/D units within a phase fan out to parallel builder+checker pairs.
 | 7 — Smart home | B (Ring/ecobee pairing; HA base onboarding already happens in Phase 1 for the Companion/UPS tile) + Physical (Bambu LAN code) + D | 3-5 |
 | 8 — Advanced polish (optional) | A + D, or skipped | 0-2 |
 
-Per-phase **build-kit grant/revoke ceremony** (Pattern C, ~1 tap each end): sudo allowlist granted at phase start, revoked at end (source-of-truth §12.2). **Total estimated Colin taps: ~55-80.**
+Per-phase **build-kit grant/revoke ceremony** (Pattern C, ~1 tap each end): sudo allowlist granted at phase start, revoked at end (`architecture/12-build-execution.md` §12.2). **Total estimated Colin taps: ~55-80.**
 
 ## 7. The async approval mechanism (ntfy actions + Worker callback)
 
@@ -329,7 +329,7 @@ cowork_scope:
 | Failure | Behavior | Recovery |
 |---|---|---|
 | Code session crashes | No completion signal after timeout | Auto-resume once; else escalate with last-known state |
-| Push not delivered (ntfy down, phone offline) | Stays in `decision_queue` | After 15 min Discord webhook fallback, carrying only a generic "decision pending" ping with no S2/S3 content (SoT §14: no BP/medication/food/message/receipt content to Discord); after 1h email |
+| Push not delivered (ntfy down, phone offline) | Stays in `decision_queue` | After 15 min Discord webhook fallback, carrying only a generic "decision pending" ping with no S2/S3 content (`architecture/14-dont-list.md` §14: no BP/medication/food/message/receipt content to Discord); after 1h email |
 | Worker unreachable on tap | Token unused | Cowork re-sends new token after 5 min |
 | Cowork navigates outside scope | Surface and pause | `gideon-approvals` with proposed out-of-scope action |
 | Tier B reviewers agree, Colin disagrees later | Already executed | `revoke` via relevant playbook (e.g. rollback Compose change); audit log shows approval chain |
@@ -341,7 +341,7 @@ cowork_scope:
 
 **Tradeoff:** more computer-use decisions unwatched; wider attack surface if Cowork misreads a UI. Mitigations:
 - Tier 2 scope excludes payments and 2FA (dispatch scope block); bounded per-phase by explicit scope (§9)
-- Falco watches everything hitting the host (§6g) and config-file writes (§3 Security)
+- Falco watches everything hitting the host and config-file writes (`architecture/03-gideon-ai-stack.md` §3 Security)
 - Lockdown trigger card in Colin's wallet (§7.5)
 - Decision queue = paper trail (§7 above)
 - Reviewer agents (Tier A/B/C) gate every sudo; plan reviewer at every phase boundary (§7.6)
@@ -359,7 +359,7 @@ cowork_scope:
 | Cowork's polling interval for `/var/log/claude-build-reviewer.log` | Default 30s; tune after first phase |
 | `decision_queue` in receipts Postgres or its own tiny Postgres | Likely its own: no mixing with sensitive S2/S3 data, smaller backup scope |
 | Discord webhook fallback for failed ntfy delivery | Confirm webhook URL is in Vaultwarden, not plaintext anywhere |
-| Email fallback (delivery via Postfix relay) | Configure when the Postfix null-client relay (`thecolinsourceoftruth.md` §3 SMTP relay) is deployed; phase assignment pending user decision |
+| Email fallback (delivery via Postfix relay) | Configure when the Postfix null-client relay (`architecture/03-gideon-ai-stack.md` §3 SMTP relay) is deployed; phase assignment pending user decision |
 | Cowork's runtime location for build phase | Cowork runs in VM on Colin's M1 Mac. approve.thecol.in is a public HMAC-token Worker (no Tailscale needed); Cowork polls decision_queue directly, so only verify the VM can reach Postgres/decision_queue (Tailscale-on-Mac during the build window) |
 | Surface decision-queue state to mobile beyond ntfy | Maybe small PWA at decisions.thecol.in — defer until first 2 phases done |
 | "Delegate to chat" option opening Claude chat with full context | Yes, as secondary action behind Approve/Reject |
@@ -367,6 +367,6 @@ cowork_scope:
 
 ## Companion documents
 
-`thecolinsourceoftruth.md` · `thecolindocsindex.md` · `build-kit-playbook.md` · `receipt-workflow-playbook.md` · `messaging-integration-playbook.md` · `biometrics-integration-playbook.md`
+`architecture/` · `reference/external-docs.md` · `build/build-kit.md` · `pipelines/receipts.md` · `pipelines/messaging.md` · `pipelines/biometrics.md`
 
 *Last updated: 2026-05-17 (multi-agent model + 8-phase renumbering). Locked: Tier 2 Cowork scope, ~30s push approval SLA, ~55-80 tap target; specifics refined at executable-format pass before Phase 1.*

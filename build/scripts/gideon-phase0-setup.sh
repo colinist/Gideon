@@ -382,13 +382,13 @@ cat <<EOF
       then RE-RUN this script to switch SSH to key-only.
    2. Tailscale + Tailnet Lock:
         sudo tailscale up --advertise-tags=tag:gideon --advertise-routes=192.168.50.0/24
-   3. Reserve Gideon_AI's IP + record NIC MAC in gideon-BOM.md (§1/§3/§8).
+   3. Reserve Gideon_AI's IP + record NIC MAC in reference/bom.md (§1/§3/§8).
    4. Claude build kit (creates the 'claude' user):
         CLAUDE_PUBKEY='ssh-ed25519 AAAA... claude@code' \\
           sudo bash install-claude-build-kit.sh
    5. BIOS: confirm "Restore on AC Power Loss = Power On" + WoL enabled.
 
  Then Phase 1 proper (Vaultwarden, AdGuard, Falco/CrowdSec, restic,
- lockdown.sh, coliNAS mergerfs+SnapRAID) per thecolinsourceoftruth.md "Phase model" > Phase 1.
+ lockdown.sh, coliNAS mergerfs+SnapRAID) per architecture/00-overview-and-phases.md "Phase model" > Phase 1.
 ============================================================
 EOF

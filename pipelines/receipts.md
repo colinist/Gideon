@@ -1,8 +1,8 @@
 # Receipt Ingestion + Analytics Workflow
 
-Pipeline: every receipt from email or Adobe Document Cloud -> Postgres (structured) + Paperless-ngx (PDFs), exposed to `ai.thecol.in`. Companion to `thecolinsourceoftruth.md`.
+Pipeline: every receipt from email or Adobe Document Cloud -> Postgres (structured) + Paperless-ngx (PDFs), exposed to `ai.thecol.in`. Companion to `architecture/`.
 
-**Note:** "Phase A-G" in this file are internal stages of this playbook; "Phase 1-8" always means the `thecolinsourceoftruth.md` Phase model.
+**Note:** "Phase A-G" in this file are internal stages of this playbook; "Phase 1-8" always means the `architecture/` Phase model.
 
 **Status:** Spec ready. Builds in Phase 4 (Personal finance, SoT Phase model) — depends on Paperless-ngx, n8n, and the AI brain being live.
 
@@ -638,7 +638,7 @@ Data on Gideon_AI local NVMe, NOT NFS (same rule as Plex/Sonarr DBs). Restic: ni
 
 ### D.3 Google Sheets sync (opt-in)
 
-DISABLED by default (S3 egress, SoT §7.10). If wanted, run only as a manual n8n workflow that requests a per-call grant before each export.
+DISABLED by default (S3 egress, `architecture/07-data-governance-privacy.md` §7.10). If wanted, run only as a manual n8n workflow that requests a per-call grant before each export.
 
 ### D.4 LibreOffice / CSV / XLSX export
 
@@ -684,7 +684,7 @@ WHERE t.merchant_clean = 'Amazon' AND t.amount = 311.73;
 
 ## 7. Phase E — AI brain integration (MCP wrapper)
 
-Cloudflare Worker: Postgres + Paperless as MCP server at `mcp-receipts.thecol.in`, Cloudflare Access, `receipts:read` scope (SoT §7.3).
+Cloudflare Worker: Postgres + Paperless as MCP server at `mcp-receipts.thecol.in`, Cloudflare Access, `receipts:read` scope (`architecture/07-data-governance-privacy.md` §7.3).
 
 ### E.0 Worker auth + scope + data-class tagging (per §7.2 + §7.3)
 
@@ -699,7 +699,7 @@ export default {
     if (!claims.scopes?.includes('receipts:read')) return new Response('receipts:read scope required', { status: 403 });
     if (await env.LOCKDOWN_KV.get('lockdown') === '1') return new Response('lockdown active', { status: 503 });
     const toolName = (await request.clone().json())?.params?.name;
-    await checkPerCallGrant(env, claims.email, toolName); // SoT §7.10 single-use phone-tap grant
+    await checkPerCallGrant(env, claims.email, toolName); // architecture/07-data-governance-privacy.md §7.10 single-use phone-tap grant
     const response = await handleMCP(request, env);
     const newHeaders = new Headers(response.headers);
     newHeaders.set('x-data-class', 'S3');
@@ -747,7 +747,7 @@ Uptime Kuma: n8n `/healthz`; Postgres conn; "last receipt within 7 days"; "last 
 
 ### F.6 Retention policy with TTL (per §7.4)
 
-TTLs per `thecolinsourceoftruth.md` §7.4 (receipts and transactions indefinite; `email_raw_cache` 5 years if used per SoT §7.4, `keep=true` preserves a row; table is NOT in this DDL, so create it only if a raw-body cache is added; the receipts DDL stores only raw_body_excerpt). Purge SQL template:
+TTLs per `architecture/07-data-governance-privacy.md` §7.4 (receipts and transactions indefinite; `email_raw_cache` 5 years if used per `architecture/07-data-governance-privacy.md` §7.4, `keep=true` preserves a row; table is NOT in this DDL, so create it only if a raw-body cache is added; the receipts DDL stores only raw_body_excerpt). Purge SQL template:
 
 ```sql
 CREATE TABLE retention_audit (id SERIAL PRIMARY KEY, table_name TEXT, rows_purged INT, ran_at TIMESTAMPTZ);
@@ -759,7 +759,7 @@ Tax lookback 7y federal / 4y CA; receipts indefinite, so rely on scope strictnes
 
 ### F.7 Privacy hardening (per §7)
 
-Policy: `thecolinsourceoftruth.md` §7. Receipt-specific:
+Policy: `architecture/07-data-governance-privacy.md` §7. Receipt-specific:
 
 - `mcp-receipts.thecol.in` behind CF Access, single-user, 12h session, `receipts:read` scope.
 - Postgres localhost-only; Paperless base-scope UI (receipt-tagged docs are S3).
@@ -883,7 +883,7 @@ G.0-G.1 bank alerts 30 min; G.2 labels/filters 30 min; G.3 n8n scaffolding 1h; G
 
 ### Estimated build time
 
-A Adobe 1 evening + bg sync; B Uber+Venmo 4h + waiting + Venmo recategorization evening; C Gmail monitor 7-12h (most of the work); D Postgres+Metabase 3h; E MCP 3-4h; F maintenance 1h; G bank+scanned+matching 10-15h. **Total ~28-40 hours active, spread over 5-7 weekends.** (serial, pre-multi-agent manual estimate from 2026-05-03; the Phase 4 budget in thecolinsourceoftruth.md Phase model / §12.3 is authoritative)
+A Adobe 1 evening + bg sync; B Uber+Venmo 4h + waiting + Venmo recategorization evening; C Gmail monitor 7-12h (most of the work); D Postgres+Metabase 3h; E MCP 3-4h; F maintenance 1h; G bank+scanned+matching 10-15h. **Total ~28-40 hours active, spread over 5-7 weekends.** (serial, pre-multi-agent manual estimate from 2026-05-03; the Phase 4 budget in `architecture/00-overview-and-phases.md` Phase model / `architecture/12-build-execution.md` §12.3 is authoritative)
 
 ### Estimated ongoing cost
 
@@ -893,6 +893,6 @@ LLM steps $0 (local Qwen3-14B); Postgres+Metabase $0; storage <2GB/yr; Gmail OAu
 
 1. **Phase D first** (Postgres + Metabase). 2. **Phase C** (Gmail monitor). 3. **Phase G.1 in parallel** (turn on bank alerts same day). 4. **Phase E** (MCP) once Postgres has a few hundred rows. 5. **Phase B in parallel** (Uber/Venmo exports take days). 6. **Phase A whenever** (backfill, not blocking). 7. **Phase G.3-G.5** (bank parsers + normalization) once a few weeks of alerts exist. 8. **Phase G.6** (scanned) after Paperless + receipts stable. 9. **Phase G.7** (matching engine) last. 10. **Phase F** (maintenance) at the end. C+D+G.1 first so data collects.
 
-- **TODO — restaurant-capture workflow (Phase 4):** Obsidian `places/restaurants/` notes captured via HA Companion + n8n + Google Places (decision: `thecolinsourceoftruth.md` §15 "Restaurant tracking tool"); spec still to be written here.
+- **TODO — restaurant-capture workflow (Phase 4):** Obsidian `places/restaurants/` notes captured via HA Companion + n8n + Google Places (decision: `architecture/15-open-questions.md` §15 "Restaurant tracking tool"); spec still to be written here.
 
 *Last built: 2026-05-03. v1.3.*

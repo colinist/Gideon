@@ -2,7 +2,7 @@
 
 **Target:** `Gideon_AI` — Minisforum AI X1 Pro-370 (Ryzen AI 9 HX 370 / Radeon 890M, 64GB DDR5, 1TB NVMe).
 **Goal:** bare metal → encrypted Debian base → secured, Docker-ready host that the Claude build kit can take over.
-**Companion files (this USB / repo):** `gideon-phase0-setup.sh`, `install-claude-build-kit.sh`, `revoke-claude-sudo.sh`, `thecolinsourceoftruth.md`.
+**Companion files (this USB / repo):** `gideon-phase0-setup.sh`, `install-claude-build-kit.sh`, `revoke-claude-sudo.sh`, `architecture/`.
 
 ---
 
@@ -54,7 +54,7 @@ Verify the checksum against `SHA256SUMS` in the same directory before flashing (
 
 Tap **Del** (or **F2**) at power-on. Set:
 
-- **Restore on AC Power Loss → Power On** (Advanced → ACPI / Power). Non-negotiable — Gideon_AI is the always-on backbone; it must self-recover after an outage (source-of-truth §Power).
+- **Restore on AC Power Loss → Power On** (Advanced → ACPI / Power). Non-negotiable — Gideon_AI is the always-on backbone; it must self-recover after an outage (`architecture/03-gideon-ai-stack.md` §3 Power management).
 - **Wake-on-LAN / PCIe wake → Enabled** (remote wake; the setup script also enables WoL at the OS layer).
 - **Fast Boot → Disabled** (reliable USB boot).
 - **Boot order** → USB stick first, or one-time boot menu (**F7**).
@@ -80,7 +80,7 @@ Pick **"Graphical install"** (or plain Install). Walk through:
    - Choose **"Guided – use entire disk and set up encrypted LVM"**.
    - Target the **1TB NVMe** (confirm the device — don't nuke a data drive).
    - **"All files in one partition"** is fine for a server.
-   - Set the **LUKS passphrase** when prompted. **You type it interactively here — never written to the USB or any script.** Use a strong diceware passphrase; store in Vaultwarden once it exists and in the Shamir recovery set (source-of-truth §7.5). No preseed install for this box: a disk-encryption secret in a file on a USB stick would defeat the governance posture. One-time ~10-minute guided install.
+   - Set the **LUKS passphrase** when prompted. **You type it interactively here — never written to the USB or any script.** Use a strong diceware passphrase; store in Vaultwarden once it exists and in the Shamir recovery set (`architecture/07-data-governance-privacy.md` §7.5). No preseed install for this box: a disk-encryption secret in a file on a USB stick would defeat the governance posture. One-time ~10-minute guided install.
    - Write changes to disk.
 6. **Software selection (tasksel):** UNCHECK every desktop environment. CHECK only:
    - **SSH server**
@@ -101,14 +101,14 @@ sudo bash gideon-phase0-setup.sh
 
 Idempotent (safe to re-run). Installs: system upgrade + base CLI tools, unattended-upgrades, **DHCP verified/ensured** on the wired NIC, UFW (deny-in except SSH), fail2ban, guarded SSH hardening, apcupsd (APC BR1500MS2 over USB), Wake-on-LAN (enabled + persisted), Docker CE + Compose v2, auditd (build-kit prereq), **XFCE desktop + TigerVNC screen-share**, and the Tailscale package (installed, not yet connected).
 
-**Screen share (`thecolinsourceoftruth.md` §3 "Remote desktop layer" = build surface).** TigerVNC is bound to **localhost only** — not opened to the LAN or internet. Tunnel over SSH (which runs over Tailscale):
+**Screen share (`architecture/03-gideon-ai-stack.md` §3 "Remote desktop layer" = build surface).** TigerVNC is bound to **localhost only** — not opened to the LAN or internet. Tunnel over SSH (which runs over Tailscale):
 
 ```bash
 ssh -L 5901:localhost:5901 <adminuser>@<gideon-ai>
 # then point any VNC viewer at localhost:5901
 ```
 
-On first run at the console it prompts for a VNC password (`vncpasswd`), then enables the desktop service. That password is the one secret that stays off the USB/scripts. Physical monitor optional; RustDesk/KasmVNC remain alternatives (`thecolinsourceoftruth.md` §3 "Remote desktop layer") for browser-based or relay access.
+On first run at the console it prompts for a VNC password (`vncpasswd`), then enables the desktop service. That password is the one secret that stays off the USB/scripts. Physical monitor optional; RustDesk/KasmVNC remain alternatives (`architecture/03-gideon-ai-stack.md` §3 "Remote desktop layer") for browser-based or relay access.
 
 **Guarded step:** the script switches SSH to **key-only** only if it finds an `authorized_keys` for your admin user. Otherwise it leaves password auth ON (no lockout), says so, and you re-run it after `ssh-copy-id`.
 
@@ -118,15 +118,15 @@ On first run at the console it prompts for a VNC password (`vncpasswd`), then en
 
 1. **SSH key:** `ssh-copy-id <adminuser>@<gideon-ai-ip>` from your Mac, then re-run the script → key-only SSH.
 2. **Tailscale + Tailnet Lock:** `sudo tailscale up --ssh --advertise-tags=tag:gideon`, sign the node into Tailnet Lock.
-3. **Record identifiers:** reserve Gideon_AI's IP on the GT6 and put the NIC MAC + IP into `gideon-BOM.md` §1/§3/§8 (currently TBD).
+3. **Record identifiers:** reserve Gideon_AI's IP on the GT6 and put the NIC MAC + IP into `reference/bom.md` §1/§3/§8 (currently TBD).
 4. **Claude build kit** (creates the `claude` uid-1001 user, sudo allowlist, reviewer, auditd rules):
    ```bash
    CLAUDE_PUBKEY='ssh-ed25519 AAAA... claude@code' sudo bash install-claude-build-kit.sh
    ```
-   (Needs auditd + Docker + jq/curl — all installed by the phase-0 script. See `build-kit-playbook.md`.)
+   (Needs auditd + Docker + jq/curl — all installed by the phase-0 script. See `build/build-kit.md`.)
 5. **BIOS re-confirm:** AC-power-on + WoL, if not set in step 3.
 
-From here, Claude Code runs **on Gideon_AI** and Phase 1 proper begins: Vaultwarden service deploy (Authy + Shamir ceremony already done per `thecolinsourceoftruth.md` §13), AdGuard, Falco + CrowdSec, restic → coliNAS, `lockdown.sh`, coliNAS mergerfs+SnapRAID, observability primitives (`thecolinsourceoftruth.md` "Phase model" > "Phase 1"). This runbook ends where the build kit takes over.
+From here, Claude Code runs **on Gideon_AI** and Phase 1 proper begins: Vaultwarden service deploy (Authy + Shamir ceremony already done per `architecture/13-pre-deployment-tasks.md` §13), AdGuard, Falco + CrowdSec, restic → coliNAS, `lockdown.sh`, coliNAS mergerfs+SnapRAID, observability primitives (`architecture/` "Phase model" > "Phase 1"). This runbook ends where the build kit takes over.
 
 ---
 
@@ -145,4 +145,4 @@ ISO (firmware-included Trixie) → Ventoy USB → BIOS (AC-on, WoL, USB boot)
    → Phase 1 proper (Claude Code on Gideon_AI's XFCE desktop)
 ```
 
-*Written 2026-07-19. Companion to `thecolinsourceoftruth.md` (Phase model §Phase 1, §3 Operating system + base), `gideon-BOM.md`, `build-kit-playbook.md`, `install-claude-build-kit.sh`, `gideon-phase0-setup.sh`.*
+*Written 2026-07-19. Companion to `architecture/` (Phase model §Phase 1, §3 Operating system + base), `reference/bom.md`, `build/build-kit.md`, `install-claude-build-kit.sh`, `gideon-phase0-setup.sh`.*

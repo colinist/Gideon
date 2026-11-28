@@ -2,11 +2,11 @@
 
 Local-first health/fitness pipeline: Pixel Watch → Pixel 10 Pro Fold → Fitbit + Google Fit → Health Connect → Postgres on Gideon_AI → `ai.thecol.in`; cross-domain joins (finance, messaging, travel, media, nutrition).
 
-Companion to `thecolinsourceoftruth.md`, `receipt-workflow-playbook.md`, `messaging-integration-playbook.md`, `nutrition-integration-playbook.md`.
+Companion to `architecture/`, `pipelines/receipts.md`, `pipelines/messaging.md`, `pipelines/nutrition.md`.
 
 **Version:** v2.0 (2026-05-21). **Status:** Spec ready. Builds in SoT Phase 5 (B1-B10 are its sub-phases); hypertension addendum (§B9, §B10) added May 2026 after BP diagnosis. Deploys after receipt playbook Phase D (Postgres + Metabase) is live.
 
-**Naming:** "biometrics" not "health" (source of truth §8 "Health stack" = system health). **Privacy:** messaging-level: Tailscale or single-user Cloudflare Access only; never Google Sheets; isolated MCP wrapper with scope claim; encrypted at rest; right-to-delete. BP + medication = S3; aggregates = S2.
+**Naming:** "biometrics" not "health" (`architecture/08-system-health-power-observability.md` §8 "Health stack" = system health). **Privacy:** messaging-level: Tailscale or single-user Cloudflare Access only; never Google Sheets; isolated MCP wrapper with scope claim; encrypted at rest; right-to-delete. BP + medication = S3; aggregates = S2.
 
 ## Table of contents
 
@@ -660,7 +660,7 @@ ORDER BY td.date;
 
 Separate wrapper `mcp-biometrics.thecol.in`, dedicated access control, explicit scope claim. BP/medication = S3; rest S2.
 
-### B6.2 Cloudflare Worker setup (per source of truth §7.3)
+### B6.2 Cloudflare Worker setup (per `architecture/07-data-governance-privacy.md` §7.3)
 
 Like `mcp-messages` (messaging playbook). **Tailnet devices auto-grant `biometrics:read`; work laptop default-denies. BP/medication reads also need `medical:read` scope, subject to §7.10 per-call grant.**
 
@@ -673,7 +673,7 @@ export default {
     if (!claims.scopes?.includes('biometrics:read')) {
       return new Response('biometrics:read scope required', { status: 403 });
     }
-    // Check global lockdown flag (per source of truth §7.5)
+    // Check global lockdown flag (per architecture/07-data-governance-privacy.md §7.5)
     if (await env.LOCKDOWN_KV.get('lockdown') === '1') {
       return new Response('lockdown active', { status: 503 });
     }
@@ -845,9 +845,9 @@ restic forget --keep-last 1 --prune
 restic backup /var/lib/postgresql/data
 ```
 
-### B8.6 Retention policy with TTL (per source of truth §7.4)
+### B8.6 Retention policy with TTL (per `architecture/07-data-governance-privacy.md` §7.4)
 
-TTLs per `thecolinsourceoftruth.md` §7.4:
+TTLs per `architecture/07-data-governance-privacy.md` §7.4:
 
 | Table | TTL | Note |
 |---|---|---|
@@ -866,7 +866,7 @@ WHERE ts < NOW() - INTERVAL '2 years'
 RETURNING ts;
 ```
 
-### B8.7 LiteLLM domain-aware routing (per source of truth §7.2)
+### B8.7 LiteLLM domain-aware routing (per `architecture/07-data-governance-privacy.md` §7.2)
 
 - Locked: LLM calls with `biometric_*`, `bp_readings`, `medication_log` in context stay on local Qwen3-14B; never Anthropic API (§7.2, §7.10).
 - Accepted tradeoff: complex biometric queries get lower quality; that is the privacy floor. No carve-outs.
@@ -919,7 +919,7 @@ Omron reading → Omron Connect → Fit → HC → bridge → HA
 
 **Routing:** `gideon-alerts` (sound + push), not `gideon-incidents` (silent live commentary).
 
-**Two-level threshold (optional, with doctor):** Level 1 140/90 → `gideon-alerts` (self-hosted ntfy); Level 2 urgent e.g. 180/110 → `gideon-alerts` (priority urgent) + email colin@thecol.in containing only a generic "urgent BP reading, check ntfy" line with no values (email leaves the perimeter; SoT §14). No Discord. "Level" is unrelated to alert Tier 1/2/3.
+**Two-level threshold (optional, with doctor):** Level 1 140/90 → `gideon-alerts` (self-hosted ntfy); Level 2 urgent e.g. 180/110 → `gideon-alerts` (priority urgent) + email colin@thecol.in containing only a generic "urgent BP reading, check ntfy" line with no values (email leaves the perimeter; `architecture/14-dont-list.md` §14). No Discord. "Level" is unrelated to alert Tier 1/2/3.
 
 ```sql
 -- Add tier column if doctor wants two thresholds

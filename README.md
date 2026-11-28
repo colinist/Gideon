@@ -1,19 +1,19 @@
 # Gideon
 
-Homelab/AI build plan (Gideon_AI, coliNAS, Gideon_Beast). Open only the doc you need.
+Homelab/AI build plan. Open only the file you need; `INDEX.md` lists every section with a one-line summary.
 
-| Need | Read |
+## Layout
+
+| Folder | What lives there |
 |---|---|
-| Architecture authority: phases, stacks, privacy policy, build order, DON'T list, open questions, current build status | `thecolinsourceoftruth.md` (start with its header + Table of contents) |
-| Hardware identifiers, drives, IPs, accounts, vendors | `gideon-BOM.md` |
-| Gideon_AI bare-metal install (Phase 1 entry) | `PHASE1-INSTALL-RUNBOOK.md` + `gideon-phase0-setup.sh` |
-| Agent orchestration, approvals, notification lanes | `orchestration-playbook.md` |
-| Build-phase sudo allowlist + reviewer agents | `build-kit-playbook.md` + `install-claude-build-kit.sh`, `revoke-claude-sudo.sh` |
-| Claude Code tool permissions (build + post-build) | `claude-code-permissions-playbook.md` |
-| Receipts / finance pipeline | `receipt-workflow-playbook.md` |
-| Messaging (Matrix bridges) pipeline | `messaging-integration-playbook.md` |
-| Biometrics + BP/hypertension pipeline | `biometrics-integration-playbook.md` |
-| Food / nutrition / sodium pipeline | `nutrition-integration-playbook.md` |
-| External docs/URLs for every tool | `thecolindocsindex.md` |
+| `architecture/` | The source of truth, one file per section. `00-overview-and-phases.md` holds current status, priorities, naming and the 8-phase model; it is the entry point and the authority. |
+| `pipelines/` | Implementation playbooks for the data pipelines: `receipts.md`, `messaging.md`, `biometrics.md`, `nutrition.md`. |
+| `build/` | How the build is run: `orchestration.md` (agents, approvals), `build-kit.md` (sudo allowlist + reviewers), `claude-code-permissions.md`, `phase1-install-runbook.md`, and `scripts/`. |
+| `reference/` | `bom.md` (hardware identifiers, IPs, accounts, vendors) and `external-docs.md` (upstream docs for every tool). |
 
-Cross-references use `<file>` §<n>; section numbers are stable.
+## Conventions
+
+- **References:** `` `path/file.md` §N `` points at section N of that file. A bare `§N` means the current file. A slash chain (`§1/§3`) keeps the file of the ref before it.
+- **Section numbers are stable.** Architecture numbers are global: `§7.4` is always in `architecture/07-data-governance-privacy.md`.
+- **Precedence:** `architecture/` wins over everything else. Inside it, the most recent locked decision wins. The DON'T list (`architecture/14-dont-list.md`) beats any leftover mention of a cut tool. On implementation detail the canonical playbook wins, and on identifiers `reference/bom.md` wins.
+- **Data classes:** S1-S4 are defined in `architecture/07-data-governance-privacy.md` §7.1. Never move data across a class boundary without checking §7.2 (routing) and §7.10 (S3 egress).
