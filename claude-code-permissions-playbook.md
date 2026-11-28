@@ -1,103 +1,51 @@
 # Claude Code Permissions Playbook (BUILD-PHASE ONLY)
 
-Companion to `build-kit-playbook.md`, `orchestration-playbook.md`, and source-of-truth §7.6 / §12. Configures Claude Code's tool-permission gate during the *active build* so the agentic phases don't drown in approval prompts — then tears down at the end of build to a much narrower maintenance config.
+Gate 1 (Claude Code tool permissions) build config; tears down to narrow config. Companion to `build-kit-playbook.md`, `orchestration-playbook.md`, `thecolinsourceoftruth.md` §7.6 / §12.
 
-**Status:** Spec ready 2026-05-21. Apply before Phase 2 (the first phase with meaningful Claude Code build volume). Tear down per §11 at end of Phase 8 (or end of last actually-built phase).
+**Status:** Spec ready 2026-05-21. Apply before Phase 2; tear down per §11 at end of Phase 8 (or last built phase).
 
-**Scope discipline.** This is a **build-time** operational tool. It mirrors `build-kit-playbook.md`'s lifecycle: granted at build start, revoked at build end. Day-to-day Gideon operation after the build does NOT use this config; §10 specifies the much narrower post-build replacement. Leaving the build-time config in place after build = exactly the audit-surface risk source-of-truth §7.6 and §14 DON'T-list warn against.
+**Scope.** BUILD-TIME only (granted at start, revoked at end, like `build-kit-playbook.md`); post-build uses §10. Leaving it = audit-surface risk (`thecolinsourceoftruth.md` §7.6, §14).
 
-**Naming note.** This is the *Claude Code IDE / runtime* permission layer. The *sudo allowlist* layer on Gideon_AI is `build-kit-playbook.md`. They are independent gates. **Both are needed during build.** Confusing them is the most common mistake.
-
------
+**Naming.** Distinct from the Gideon_AI sudo allowlist layer (`build-kit-playbook.md`). **Both needed during build**; confusing them is the top mistake.
 
 ## Table of contents
 
-1. Problem statement and the two-gate model
-2. What an `allowedTools` config can and can't do
-3. The Gideon build-time project config — `.claude/settings.json`
-4. Per-host extensions (Gideon_AI builder-agent settings, build-time)
-5. Auto mode as a complementary layer
-6. The deny-list — patterns that stay prompted forever
-7. Per-phase friction expectations (build-time)
-8. Maintenance and growth rules during build
-9. Failure modes
-10. Post-build maintenance config (the replacement)
-11. Teardown procedure at end of build
-12. Apply procedure
-
------
+1 Two gates · 2 Can/can't · 3 Build config · 4 Per-host · 5 Auto mode · 6 Deny-list · 7 Friction · 8 Growth rules · 9 Failures · 10 Post-build · 11 Teardown · 12 Apply
 
 ## 1. Problem statement and the two-gate model
 
-**The build-time problem.** Per Anthropic's own measurement, users approve ~93% of Claude Code permission prompts — most prompts are signal-poor, creating approval fatigue without adding safety. Phase 2 of the Gideon build alone runs ~25-35 hours of Claude Code agent time. Without a permissions config, that translates to several hundred individual approval taps, which triples build elapsed time and defeats the multi-agent execution model entirely.
+- **Problem:** users approve ~93% of prompts (Anthropic): fatigue, no safety. Phase 2 alone ~25-35 h agent time = hundreds of taps, tripling build time.
+- Post-build mostly vanishes (self-healing n8n + Qwen3-14B + runbooks, `thecolinsourceoftruth.md` §6.5): broad during build, narrow after.
+- Does NOT solve it: `CLAUDE.md`/system-prompt instructions to skip checks (runtime enforces); Claude learning tolerance.
+- Solves it: `allowedTools` in `.claude/settings.json`; optional Auto mode (§5); `--dangerously-skip-permissions` only in sandboxed envs (never Gideon_AI or work laptop).
 
-**Why this problem mostly disappears post-build.** Day-to-day Gideon operation uses self-healing primitives (n8n + Qwen3-14B + runbooks per source-of-truth §6.5) for routine ops; Claude Code is invoked only when Colin manually opens it for a specific maintenance task. That's a low-volume, high-attention pattern where each prompt is signal, not noise. Hence the lifecycle: broad allowlist during build, narrow allowlist post-build.
+**Two gates during build:**
 
-**What does NOT solve the build-time problem:**
-
-- Instructions in `CLAUDE.md` or system prompts telling Claude to "automate everything." The permission gate is enforced by the Claude Code *runtime* around the model, not by the model. The model cannot turn it off; only configuration can.
-- Telling Claude to skip checks. Same reason.
-- Hoping Claude learns the project's tolerance over time. It doesn't — every session starts fresh on permissions.
-
-**What does solve it:**
-
-- A pre-approved `allowedTools` list in `.claude/settings.json` — the right answer for build daily work.
-- Optionally, Auto mode (Anthropic's classifier-based middle ground, shipped March 2026) layered on top.
-- `--dangerously-skip-permissions` only in fully sandboxed environments (never on Gideon_AI, never on the work laptop).
-
-**The two-gate model during build:**
-
-```
-   Work laptop                        Gideon_AI (host)
-   +----------------------+           +----------------------+
-   | Claude Code IDE       | SSH ---> | Claude Code (claude   |
-   |  ^                    |           |  uid 1001)            |
-   |  +- .claude/settings  |           |  ^                    |
-   |     .json (gate 1)    |           |  +- ~/.claude/        |
-   |                       |           |  |  settings.json    |
-   |                       |           |  |  (gate 1, host)   |
-   |                       |           |  |                   |
-   |                       |           |  +- sudo ->           |
-   |                       |           |     claude-build-    |
-   |                       |           |     reviewer         |
-   |                       |           |     (gate 2)         |
-   +----------------------+           +----------------------+
-```
-
-- **Gate 1 (Claude Code allowedTools)** — exists wherever Claude Code is running. This document configures it.
-- **Gate 2 (build-kit reviewer)** — exists only on Gideon_AI, only during a build-active phase. `build-kit-playbook.md` configures it.
-
-**At end of build, Gate 2 is revoked entirely** (build-kit revoke procedure runs). **At end of build, Gate 1 is narrowed**, not removed (§10-11 below).
-
------
+- **Gate 1 = `allowedTools`**: work laptop `.claude/settings.json`; Gideon_AI `~/.claude/settings.json` (`claude` user, uid 1001).
+- **Gate 2 = sudo allowlist + Tier A/B/C reviewer** (`claude-sudo` -> `claude-build-reviewer`), Gideon_AI, build phases only; `build-kit-playbook.md`.
+- End of build: Gate 2 revoked; Gate 1 narrowed, not removed (§10-11).
 
 ## 2. What an `allowedTools` config can and can't do
 
 ### Can
 
-- Pre-approve specific tool patterns (`Read`, `Write`, `Edit`, `Glob`, `Grep`) — file ops execute silently
-- Pre-approve specific Bash command patterns (`Bash(git *)`, `Bash(docker ps)`) — matching commands execute silently
-- Persist across sessions (file-based, version-controllable)
-- Be scoped per-project (`.claude/settings.json` at project root) or per-user (`~/.claude/settings.json`)
+- Pre-approve tools (`Read`, `Write`, `Edit`, `Glob`, `Grep`) and Bash patterns (`Bash(git *)`, `Bash(docker ps)`)
+- Persist across sessions (file-based); scope per-project (`.claude/settings.json`) or per-user (`~/.claude/settings.json`)
 
 ### Cannot
 
-- Override Claude Code's hard-coded dangerous-pattern blocks
-- Bypass Gate 2 (the build-kit sudo allowlist on Gideon_AI) — that's a separate kernel-enforced gate
-- Stop hooks (PreToolUse hooks still fire and can still block)
-- Be changed mid-session by Claude itself
+- Override hard-coded dangerous-pattern blocks
+- Bypass Gate 2 (separate kernel-enforced gate)
+- Stop hooks (PreToolUse hooks still fire, can block)
+- Be changed mid-session by Claude
 
 ### Important quirk
 
-There is a known issue where `--allowedTools` CLI flag is ignored when combined with `--dangerously-skip-permissions`. The `settings.json` file approach does not have this issue. **Always prefer the file.** Use `--disallowedTools` for explicit deny lists if you ever invoke bypass mode in a sandboxed CI environment.
-
------
+`--allowedTools` CLI flag is ignored with `--dangerously-skip-permissions`; `settings.json` is not. **Always prefer the file.** Use `--disallowedTools` for bypass mode in sandboxed CI.
 
 ## 3. The Gideon build-time project config — `.claude/settings.json`
 
-Place at the **root of the project repo** (the directory containing `thecolinsourceoftruth.md`, the playbooks, etc.). Version-control it. This file controls Claude Code permissions for any build-phase session.
-
-**This file is replaced by the §10 narrow version at end of build, not deleted.**
+At the **project repo root** (with `thecolinsourceoftruth.md`). Version-controlled; replaced by §10 version at build end, not deleted.
 
 ```json
 {
@@ -224,26 +172,16 @@ Place at the **root of the project repo** (the directory containing `thecolinsou
 
 ### Why this list (build-time rationale)
 
-- **File ops (Read/Write/Edit/Glob/Grep/NotebookEdit)** unrestricted. Operate on project tree only.
-- **WebFetch/WebSearch** enabled. Heavy doc lookup during build; refusing risks Claude inventing API shapes.
-- **Read-only `Bash`** patterns unrestricted. Can't change state.
-- **Git** broad. Recoverable.
-- **`docker` read-only** allowed; state-changing docker commands NOT.
-- **`systemctl status*`** allowed; `start/stop/restart/reload/enable/disable` NOT.
-- **`ssh`** to homelab hosts allowed; actual privileged work gated by Gate 2.
-- **`rsync --dry-run`** allowed; full rsync deliberately not.
-- **`curl --head` / `curl -s -o /dev/null`** allowed — checks endpoint reachability, doesn't follow content into shell.
-- **Package installs narrow**: only lockfile-based or `--user`. Targeted installs need approval each time.
-
------
+- File ops unrestricted (project tree); WebFetch/WebSearch on (refusing invites invented APIs).
+- Read-only `Bash` unrestricted; git broad (recoverable).
+- `docker` read-only yes, state-changing NOT; `systemctl status*` yes, `start/stop/restart/reload/enable/disable` NOT.
+- `ssh` to homelab hosts yes (privileged work via Gate 2); `rsync --dry-run` yes, full rsync NOT.
+- `curl --head` / `curl -s -o /dev/null`: reachability only.
+- Installs: lockfile-based or `--user` only; targeted installs need approval.
 
 ## 4. Per-host extensions (build-time on Gideon_AI)
 
-The project `.claude/settings.json` covers the safe baseline. On Gideon_AI itself, the `claude` user (uid 1001, per build-kit §3) needs **additional** allowed patterns because that's where the deployment work happens.
-
-Place at `/home/claude/.claude/settings.json` on Gideon_AI. **Do not version-control this in the project repo** — host-specific, references local paths. Keep in host config backup.
-
-**This file is deleted at end of build per §11, not replaced.** Post-build, the `claude` user on Gideon_AI either doesn't exist (if build-kit teardown removed it) or operates with zero allowlist (every command prompts in person).
+The `claude` user (uid 1001, `build-kit-playbook.md` §10) needs **additional** patterns at `/home/claude/.claude/settings.json`. **Not in project repo** (host-specific); keep in host config backup. **Deleted at end of build per §11, not replaced** (`claude` user gone/zero allowlist).
 
 ```json
 {
@@ -280,113 +218,85 @@ Place at `/home/claude/.claude/settings.json` on Gideon_AI. **Do not version-con
 }
 ```
 
-The critical addition: **`Bash(claude-sudo*)`** is allowlisted. Lets Claude Code invoke the `claude-sudo` wrapper without prompting — but `claude-sudo` itself is the entrypoint to `claude-build-reviewer`, which runs the Tier A/B/C logic per build-kit-playbook.md §6. **Gate 1 passes the command to Gate 2; Gate 2 does the actual review.** Two-layer defense preserved.
-
------
+Critical: **`Bash(claude-sudo*)`** runs `claude-sudo` unprompted, entering `claude-build-reviewer` (Tier A/B/C, `build-kit-playbook.md` §6). **Gate 1 passes to Gate 2; Gate 2 reviews.**
 
 ## 5. Auto mode as a complementary layer (build-time)
 
-Anthropic shipped Auto mode in March 2026 as a classifier-based middle ground between strict permission prompts and `--dangerously-skip-permissions`. The classifier inspects each proposed action and recovers from blocks rather than halting.
-
-**During build:**
-
-- **Work laptop**: enable Auto mode as a second layer underneath `.claude/settings.json`. Allowlist catches the 80% common case silently; Auto mode handles long-tail one-offs that wouldn't be in any reasonable allowlist but are obviously safe.
-- **Gideon_AI (claude user)**: Auto mode adds redundant complexity given Gate 2 already exists. Use the static `settings.json` allowedTools list only; let `claude-build-reviewer` be the discretionary layer.
-
-**Post-build:** disable Auto mode globally. With low-volume manual usage, every prompt is signal. Auto mode's value drops to near zero post-build while its drift risk persists.
-
------
+- Auto mode (March 2026): classifier middle ground between strict prompts and `--dangerously-skip-permissions`; recovers from blocks. Complements, not replaces, the allowlist.
+- **Work laptop (build):** enable via `/permissions`; allowlist ~80%, Auto mode safe long-tail.
+- **Gideon_AI (claude user):** not recommended (redundant given Gate 2); static `allowedTools` only.
+- **Post-build:** disable globally.
 
 ## 6. The deny-list — patterns that stay prompted forever
 
-Applies in **both build-time and post-build**. These patterns must **never** be added to `allowedTools` regardless of pressure to reduce friction:
+Build-time and post-build. **Never** add to `allowedTools` regardless of friction:
 
-- `Bash(rm*)` — even with arguments. One typo kills data.
-- `Bash(sudo *)` on the laptop side — laptop has no business running sudo automatically; on Gideon_AI it routes through `claude-sudo` (build-time) or prompts each time (post-build).
-- `Bash(curl * | sh)`, `Bash(wget * | sh)`, `Bash(* | bash)`, `Bash(* | sh)` — piped exec is the standard prompt-injection vector for supply-chain attacks.
-- `Bash(chmod*)`, `Bash(chown*)` — privilege/ownership changes need explicit approval each time.
-- `Bash(dd*)`, `Bash(mkfs*)`, `Bash(parted*)`, `Bash(fdisk*)` — block-device ops; one wrong target destroys a drive.
-- `Bash(iptables*)`, `Bash(nft*)`, `Bash(ufw*)` — firewall changes can lock you out.
-- `Bash(systemctl start*)`, `Bash(systemctl stop*)`, `Bash(systemctl restart*)`, `Bash(systemctl reload*)`, `Bash(systemctl enable*)`, `Bash(systemctl disable*)` — service-state changes. Status reads (§3) are fine; state changes need approval.
-- `Bash(docker rm*)`, `Bash(docker volume rm*)`, `Bash(docker system prune*)` — destructive container ops.
-- `Bash(docker run*)` with no further qualifier — running arbitrary containers is the privileged-container attack vector.
-- `Bash(npm install <pkgname>*)`, `Bash(pip install <pkgname>*)`, `Bash(cargo install*)`, `Bash(brew install*)` — supply-chain risk. Single-package installs need approval each time.
-- `Bash(rsync *)` without `--dry-run` / `-n` — destructive sync.
-- Any wildcard catch-all (`Bash(*)`, `Bash(* *)`, etc.) — defeats the purpose entirely.
+- `Bash(rm*)`.
+- `Bash(sudo *)` on laptop; Gideon_AI uses `claude-sudo` (build) or prompts (post-build).
+- `Bash(curl * | sh)`, `Bash(wget * | sh)`, `Bash(* | bash)`, `Bash(* | sh)`: piped exec = prompt-injection vector.
+- `Bash(chmod*)`, `Bash(chown*)`
+- `Bash(dd*)`, `Bash(mkfs*)`, `Bash(parted*)`, `Bash(fdisk*)`: block-device ops.
+- `Bash(iptables*)`, `Bash(nft*)`, `Bash(ufw*)`: can lock you out.
+- `Bash(systemctl start*)`, `Bash(systemctl stop*)`, `Bash(systemctl restart*)`, `Bash(systemctl reload*)`, `Bash(systemctl enable*)`, `Bash(systemctl disable*)`: service-state changes.
+- `Bash(docker rm*)`, `Bash(docker volume rm*)`, `Bash(docker system prune*)`.
+- `Bash(docker run*)` unqualified: privileged-container attack vector.
+- `Bash(npm install <pkgname>*)`, `Bash(pip install <pkgname>*)`, `Bash(cargo install*)`, `Bash(brew install*)`: supply-chain risk.
+- `Bash(rsync *)` without `--dry-run` / `-n`: destructive.
+- Any wildcard catch-all (`Bash(*)`, `Bash(* *)`).
 
-If you ever feel the urge to allowlist a deny-list pattern "just this once," that's the signal to use a one-time approval prompt instead.
-
------
+"Just this once" = one-time approval instead.
 
 ## 7. Per-phase friction expectations (build-time)
 
-|Phase                   |Claude Code activity                       |Gate 1 friction                                |Gate 2 friction                                                                        |Combined Colin-interrupts                               |
-|------------------------|-------------------------------------------|-----------------------------------------------|---------------------------------------------------------------------------------------|--------------------------------------------------------|
-|1 — Privacy/Security    |Low (mostly hand setup)                    |Low with config                                |**Higher** — LiteLLM not yet up, Tier B falls back to terminal prompts per build-kit §2|~5-10 min per work-unit batch                           |
-|2 — AI brain + Plex/*arr|**High** (MCP wrappers, *arr stack fan out)|Low with config                                |Low — LiteLLM live, reviewer runs full Tier A/B/C                                      |~5% of commands                                         |
-|3 — Sensitive-data infra|Medium                                     |Low with config                                |Low                                                                                    |~5%                                                     |
-|4 — Personal finance    |Medium-high                                |Low with config                                |Low                                                                                    |~5%                                                     |
-|5 — Health & wellness   |Medium                                     |Low with config                                |Low + per-call S3 grants per §7.10 for medical reads                                   |~5% + medical-grant taps                                |
-|6 — Messaging & contacts|Medium                                     |Low with config                                |Low                                                                                    |~5%                                                     |
-|7 — Smart home          |Medium                                     |Low with config                                |Low                                                                                    |~5%                                                     |
-|**Post-build**          |**Low (manual maintenance only)**          |**Higher by design** — narrow allowlist per §10|**None — build-kit revoked**                                                           |**~30-50% of commands prompt; acceptable at low volume**|
+|Phase|CC activity|Gate 1|Gate 2|Colin-interrupts|
+|---|---|---|---|---|
+|1 — Privacy/Security|Low|Low|**Higher** — no LiteLLM yet, Tier B falls back to terminal prompts (build-kit §2)|~5-10 min per work-unit batch|
+|2 — AI brain + Plex/*arr|**High** (MCP wrappers, *arr)|Low|Low — LiteLLM live, full Tier A/B/C|~5% of commands|
+|3 Sensitive-data, 6 Messaging, 7 Smart home|Medium|Low|Low|~5%|
+|4 Personal finance|Medium-high|Low|Low|~5%|
+|5 Health|Medium|Low|Low + per-call S3 grants (§7.10) for medical reads|~5% + medical-grant taps|
+|**Post-build**|**Low (manual only)**|**Higher by design** (§10)|**None** (build-kit revoked)|**~30-50% prompt; acceptable at low volume**|
 
-**Phase 1 caveat.** Per `build-kit-playbook.md` §2, Phase 1 is the only build-time phase where Gate 2 friction is elevated (LiteLLM is the Tier B reviewer's brain and it doesn't deploy until Phase 2). Gate 1 friction in Phase 1 is bounded by this playbook — but the Phase 1 Gate 2 residual friction is unavoidable without compromising security during the foundation phase.
-
-**Post-build philosophy.** The ~30-50% post-build interrupt rate is a deliberate design choice, not a misconfiguration. With Claude Code used only for occasional maintenance, every prompt is high-signal and worth seeing. Cratering it would re-introduce the build-time risk surface for no operational benefit.
-
------
+- Phase 1: LiteLLM (Tier B reviewer's brain) deploys in Phase 2; Phase 1 Gate 2 friction is elevated and unavoidable without compromising security during the foundation phase.
+- Post-build ~30-50% prompt rate is deliberate, not a misconfiguration; cratering it re-introduces build-time risk surface for no operational benefit (do not loosen the post-build allowlist).
 
 ## 8. Maintenance and growth rules during build
 
 **Add a pattern when:**
 
-- The same command has been approved manually >5 times in a single session
-- The command pattern is clearly read-only or operationally idempotent
-- The pattern can be expressed narrowly (e.g. `Bash(borg list /mnt/borg/*)`, not `Bash(borg *)`)
-- Adding it doesn't widen the deny-list scope
+- Same command approved manually >5 times in a session
+- Read-only or idempotent; expressible narrowly (e.g. `Bash(borg list /mnt/borg/*)`, not `Bash(borg *)`); doesn't widen deny-list scope
 
 **Remove a pattern when:**
 
-- It hasn't been used in 2+ phases — narrow scope reduces compromise surface
-- A new tool has subsumed it (e.g. when ripgrep replaces grep)
-- A near-miss showed the pattern was too broad
+- Unused in 2+ phases; subsumed by new tool (ripgrep for grep); near-miss showed too broad
 
-**Phase-boundary review.** At each phase boundary, do a 5-minute audit:
+**Phase-boundary review** (5-min audit):
 
 ```bash
-# Show actually-used patterns from logs
 jq -r '.tool_calls[] | select(.tool == "Bash") | .input.command' \
     ~/.claude/projects/gideon/sessions/*.jsonl \
     | sort -u | head -50
 ```
 
-Add the surprises that aren't yet in the allowlist; remove dead entries.
+Add surprises; remove dead entries.
 
-**Never adopt `Bash(*)` or `--dangerously-skip-permissions`.** These nullify both gates. If you're routinely frustrated enough to want one of them, the right fix is a narrower allowlist pattern, not the nuclear option. The 5% remaining interrupt rate during build is the load-bearing safety floor; cratering it ends the security model.
-
------
+**Never adopt `Bash(*)` or `--dangerously-skip-permissions`**: both nullify both gates; narrow the pattern instead. The ~5% build-time interrupt rate is the safety floor.
 
 ## 9. Failure modes
 
-|Failure                                             |Symptom                                                                 |Fix                                                                                                                                                        |
-|----------------------------------------------------|------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------|
-|`.claude/settings.json` not found by Claude Code    |All commands prompt as if no config exists                              |Verify file at correct path (project root for project config, `~/.claude/` for user config); check JSON syntax via `jq . .claude/settings.json`            |
-|Pattern doesn't match the actual command            |Specific command keeps prompting                                        |Patterns are glob-style; `Bash(git status)` matches `git status` but not `git status -s`. Use `Bash(git status*)` to cover variants.                       |
-|Config seems to work then suddenly doesn't          |Claude Code session was started before the config existed               |Restart Claude Code session; config is loaded at startup                                                                                                   |
-|Allowlist conflicts with hooks                      |Allowlisted command still blocked                                       |Hooks still fire even in bypass mode. A PreToolUse hook can block a tool call regardless of the permission mode. Check `.claude/hooks/` for blocking hooks.|
-|Gate 1 passes, Gate 2 blocks                        |Command goes through Claude Code prompt-free, then `claude-sudo` rejects|Working as designed — Gate 2 is the host-level gate. Adjust your approach or escalate via the reviewer's Tier C path.                                      |
-|Build-time config still active 30 days after Phase 8|Stale operational allowlist on live host                                |Run §11 teardown immediately. Audit: when did the build actually end?                                                                                      |
-
------
+|Failure|Symptom|Fix|
+|---|---|---|
+|settings.json not found|All prompt|Verify path (project root / `~/.claude/`); `jq . .claude/settings.json`|
+|Pattern mismatch|One command prompts|Glob-style: `Bash(git status)` misses `git status -s`; use `Bash(git status*)`|
+|Config works then stops|Session predates config|Restart|
+|Hook conflict|Allowlisted command blocked|PreToolUse hooks fire even in bypass mode; check `.claude/hooks/`|
+|Gate 1 passes, Gate 2 blocks|`claude-sudo` rejects|As designed; adjust/escalate via Tier C|
+|Build config live 30 days after Phase 8|Stale allowlist|Run §11 now; audit when build ended|
 
 ## 10. Post-build maintenance config (the replacement)
 
-**Replaces** the §3 build-time config in `.claude/settings.json` (project root) at end of build. **Deletes** the §4 per-host extension on Gideon_AI.
-
-This config supports occasional manual maintenance: editing a doc, tweaking a compose file, debugging a service, writing a new n8n workflow. It is **not** a substitute for the build-time config; trying to do build work under it will be miserable. If a real rebuild or major upgrade is needed, re-grant the build-time config for the duration, then tear back down per §11.
-
-Replacement `.claude/settings.json` at project root:
+**Replaces** §3 in project-root `.claude/settings.json` at end of build; **deletes** §4 extension. For occasional maintenance (edit doc, tweak compose file, debug service, write n8n workflow). **Not** a substitute for the build-time config; build work under it will be miserable. Major upgrade = re-grant build config, then §11.
 
 ```json
 {
@@ -451,31 +361,23 @@ Replacement `.claude/settings.json` at project root:
 
 ### What's gone vs build-time
 
-- **Write/Edit** removed — file modification prompts each time. Most maintenance is read-and-decide; an editing session is short and the prompts are tolerable.
-- **All `Bash(git add/commit/push)`** removed — git writes need approval.
-- **All `Bash(ssh *)`** removed — SSH to homelab hosts requires deliberate approval; you're not in a build cadence anymore.
-- **`Bash(docker compose *)`, all package installs, all rsync** — removed.
-- **`scp`, `mkdir`, `cp`, `mv`, `touch`, `tee`** — removed.
-- **No per-host extension on Gideon_AI** — `claude-sudo` doesn't exist anymore (build-kit revoked), so the `Bash(claude-sudo*)` entry is moot. Any sudo on the host requires Colin's password live.
+- Write/Edit; `Bash(git add/commit/push)`; `Bash(ssh *)`; `Bash(docker compose *)`; all package installs; all rsync; `scp`, `mkdir`, `cp`, `mv`, `touch`, `tee`: all prompt.
+- No per-host extension on Gideon_AI: `claude-sudo` gone (build-kit revoked); host sudo needs Colin's password live.
 
 ### What this means in practice
 
-Day-to-day, Claude Code is genuinely a read/diagnose/recommend tool. When Colin decides to act on a recommendation, the action itself prompts. That's the right shape post-build: the AI proposes, the human commits.
-
------
+Read/diagnose/recommend only. When Colin acts on a recommendation, the action itself prompts: AI proposes, human commits.
 
 ## 11. Teardown procedure at end of build
 
-Run this **at the end of the last phase you actually build** (typically Phase 7, possibly Phase 8 if you build the optional polish). Mirrors the per-phase build-kit revoke procedure in `build-kit-playbook.md` §9, but for Gate 1.
+Run **at end of last phase built** (typically 7, possibly 8); Gate 1 counterpart of `build-kit-playbook.md` §9 (per-phase revoke) / §13.
 
 ### Step 1 — Replace the project config
 
 ```bash
 cd /path/to/gideon-project-repo
-# Back up the build-time config for reference
 cp .claude/settings.json .claude/settings.build.json.bak
-# Replace with the §10 post-build config
-# (paste the §10 JSON into .claude/settings.json)
+# paste §10 JSON into .claude/settings.json
 git add .claude/settings.json .claude/settings.build.json.bak
 git commit -m "claude code: tear down build-time allowlist, install post-build maintenance config per claude-code-permissions-playbook.md §10-11"
 git push
@@ -487,46 +389,44 @@ git push
 ssh claude@gideon-ai 'rm -f ~/.claude/settings.json'
 ```
 
-If the `claude` user is being removed entirely as part of the build-kit final revoke, this happens automatically; verify either way.
+Automatic if `claude` user removed in final revoke; verify.
 
 ### Step 3 — Disable Auto mode on the work laptop
 
-If you enabled Auto mode globally during the build (§5), turn it off:
+If enabled (§5):
 
 ```bash
 # In Claude Code on the work laptop
 /permissions
-# Confirm Auto mode is off; standard permission prompts re-enabled
+# Confirm Auto mode off
 ```
 
 ### Step 4 — Restart any open Claude Code sessions
 
 ```bash
-# Quit and reopen Claude Code on the work laptop
+# Quit and reopen Claude Code
 # Verify: try an Edit operation; should now prompt
 ```
 
-### Step 5 — Update RESUME doc
+### Step 5 — Update build status
 
-Record the build-end date in `RESUME-{date}.md` so the next person (you, in 18 months) knows the lifecycle state.
+Record the build-end date and teardown in the `thecolinsourceoftruth.md` header **Status:** line so the next person knows the lifecycle state.
 
 ### What's been undone vs what stays
 
-- **Undone**: build-time `allowedTools` (replaced with narrow), per-host extension on Gideon_AI (deleted), Auto mode (disabled), build-kit Gate 2 (removed by build-kit teardown).
-- **Stays**: project `.claude/settings.json` exists with the narrow §10 config. The deny-list (§6) is still operative — it always was.
+- **Undone:** build-time `allowedTools` (narrowed), per-host extension, Auto mode, Gate 2 (build-kit teardown).
+- **Stays:** project `.claude/settings.json` with narrow §10 config; deny-list (§6).
 
 ### Re-granting later for an upgrade
 
-If you need to do significant new build work later (e.g. a Phase 8 polish push, a major n8n rewrite, adding a Phase 9 service):
+New build work (e.g. Phase 8 polish, major n8n rewrite, Phase 9 service):
 
-1. Revert `.claude/settings.json` to the §3 build-time config for the duration
+1. Revert `.claude/settings.json` to the §3 config for the duration
 1. Re-install build-kit per `build-kit-playbook.md` for the affected phase
 1. Do the work
-1. Tear back down per §11 when done
+1. Tear back down per §11
 
-Don't leave the build-time config live "just in case" — that defeats the lifecycle.
-
------
+Never leave build-time config live "just in case".
 
 ## 12. Apply procedure (build-time)
 
@@ -535,12 +435,12 @@ Don't leave the build-time config live "just in case" — that defeats the lifec
 ```bash
 cd /path/to/gideon-project-repo
 mkdir -p .claude
-# Paste the §3 config block into .claude/settings.json
+# Paste §3 block into .claude/settings.json
 git add .claude/settings.json
 git commit -m "claude code: install build-time allowedTools config per claude-code-permissions-playbook.md §3"
 ```
 
-Restart any open Claude Code sessions in the project.
+Restart sessions.
 
 ### On Gideon_AI (during/after build-kit install per Phase 1)
 
@@ -548,39 +448,30 @@ Restart any open Claude Code sessions in the project.
 # As the claude user
 ssh claude@gideon-ai
 mkdir -p ~/.claude
-# Paste the §4 config block into ~/.claude/settings.json
+# Paste §4 block into ~/.claude/settings.json
 chmod 600 ~/.claude/settings.json
 ```
 
-Restart any active builder agents (they pick up the config on next session start).
+Restart builder agents.
 
 ### Verification
 
 ```bash
-# In a Claude Code session, run an allowlisted command and confirm no prompt:
+# allowlisted: no prompt expected
 git status
 docker ps
-# Then a non-allowlisted command and confirm prompt does appear:
+# non-allowlisted: prompt expected
 sudo systemctl restart docker
 ```
 
-If the allowlisted command prompts: check JSON syntax and file path. If the non-allowlisted command does NOT prompt: the file is wrong or you've accidentally added a wildcard. Audit immediately.
-
------
+Allowlisted prompts: check JSON/path. Non-allowlisted does NOT prompt: wrong file or stray wildcard; audit immediately.
 
 ## Cross-references
 
-- `build-kit-playbook.md` — Gate 2 (sudo allowlist + Tier A/B/C reviewer on Gideon_AI), per-phase lifecycle
-- `orchestration-playbook.md` — multi-agent build model that depends on low Gate 1 friction
-- `thecolinsourceoftruth.md` §7.6 — privileged-command review philosophy
-- `thecolinsourceoftruth.md` §12 — execution model and effort accounting
-- `thecolinsourceoftruth.md` §14 — DON'T list including stale-allowlist risk
+- `build-kit-playbook.md`: Gate 2, per-phase lifecycle
+- `orchestration-playbook.md`: multi-agent model
+- `thecolinsourceoftruth.md` §7.6 (privileged-command review), §12 (execution model), §14 (DON'T list, stale-allowlist risk)
+- Permissions docs: https://docs.claude.com/en/docs/claude-code/overview
+- Auto mode (March 2026): https://www.anthropic.com/engineering/claude-code-auto-mode
 
-External:
-
-- Claude Code permissions docs: https://docs.claude.com/en/docs/claude-code/overview
-- Auto mode announcement (March 2026): https://www.anthropic.com/engineering/claude-code-auto-mode
-
------
-
-*Last built: 2026-05-21. New playbook. Build-phase scope explicitly bounded; §10-11 specify the post-build narrow replacement and teardown. Goes into project doc bank alongside `build-kit-playbook.md` and `orchestration-playbook.md`. Not patched into source-of-truth; this is a Claude Code operational doc, not a Gideon design decision.*
+*Last built: 2026-05-21; not patched into source-of-truth.*

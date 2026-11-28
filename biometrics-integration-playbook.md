@@ -1,14 +1,12 @@
 # Biometrics Integration Playbook
 
-Companion to `thecolinsourceoftruth.md`, `receipt-workflow-playbook.md`, `messaging-integration-playbook.md`, and `nutrition-integration-playbook.md`. Builds a local-first health/fitness data pipeline from Pixel Watch → Pixel 10 Pro Fold → Fitbit + Google Fit → Health Connect → Postgres on Gideon_AI → `ai.thecol.in`, with cross-domain joins to financial, messaging, travel, media, and nutrition data for queries no commercial fitness app can answer.
+Local-first health/fitness pipeline: Pixel Watch → Pixel 10 Pro Fold → Fitbit + Google Fit → Health Connect → Postgres on Gideon_AI → `ai.thecol.in`; cross-domain joins (finance, messaging, travel, media, nutrition).
 
-**Status:** Spec ready. Hypertension addendum (§B9, §B10) added May 2026 following BP diagnosis. Deploys after receipt playbook Phase D (Postgres + Metabase) is live.
+Companion to `thecolinsourceoftruth.md`, `receipt-workflow-playbook.md`, `messaging-integration-playbook.md`, `nutrition-integration-playbook.md`.
 
-**Naming note:** This is "biometrics" not "health" because Section 8 of the source of truth ("Health stack") covers UPS coordination, auto-power-on, observability, and self-healing — system health, not body health. Different domains, separate vocabulary.
+**Version:** v2.0 (2026-05-21). **Status:** Spec ready; hypertension addendum (§B9, §B10) added May 2026 after BP diagnosis. Deploys after receipt playbook Phase D (Postgres + Metabase) is live.
 
-**Privacy posture:** Body data is sensitive. Same strictness as messaging — Tailscale or single-user Cloudflare Access only, never synced to Google Sheets, isolated MCP wrapper with explicit scope claim, encrypted at rest, controllable right-to-delete. BP readings and medication adherence are S3 (medical); aggregates are S2.
-
----
+**Naming:** "biometrics" not "health" (source of truth §8 "Health stack" = system health). **Privacy:** messaging-level: Tailscale or single-user Cloudflare Access only; never Google Sheets; isolated MCP wrapper with scope claim; encrypted at rest; right-to-delete. BP + medication = S3; aggregates = S2.
 
 ## Table of contents
 
@@ -18,17 +16,15 @@ Companion to `thecolinsourceoftruth.md`, `receipt-workflow-playbook.md`, `messag
 4. Phase B1 — On-device pipeline (watch → Fitbit/Google Fit → Health Connect)
 5. Phase B2 — Health Connect → Home Assistant bridge
 6. Phase B3 — Home Assistant → Postgres
-7. Phase B4 — Optional augmentations (largely obviated by Fitbit reactivation)
+7. Phase B4 — Augmentations (largely obviated by Fitbit reactivation)
 8. Phase B5 — Cross-domain queries (the magic)
 9. Phase B6 — MCP wrapper
 10. Phase B7 — Dashboards (baseline)
 11. Phase B8 — Privacy hardening
-12. Phase B9 — Hypertension automation (BP threshold + medication tracking)
+12. Phase B9 — Hypertension automation
 13. Phase B10 — Hypertension dashboard
 14. What works, what's fragile
-15. Build time and deployment order
-
----
+15. Deployment order
 
 ## 1. Architecture overview
 
@@ -101,66 +97,29 @@ Companion to `thecolinsourceoftruth.md`, `receipt-workflow-playbook.md`, `messag
    "Activity level vs evening Plex viewing?"
 ```
 
-**Components added vs base stack:**
-
-- HealthConnect_to_HomeAssistant Android app on Pixel 10 Pro Fold
-- Fitbit app on Pixel Fold signed into `colinist@gmail.com` (personal Google account, separate from Workspace identity)
-- Omron Connect app on Pixel Fold for BP monitor pairing
-- New tables in existing `receipts` Postgres database (6 tables: 4 prefixed `biometric_`, plus `bp_readings` and `medication_log`)
-- 4 new n8n workflows (daily metrics poller, workout/sleep event subscriber, BP threshold alerter, medication reminder/log)
-- New MCP wrapper subdomain: `mcp-biometrics.thecol.in`
-
-**Reused from existing stack:**
-
-- Postgres on Gideon_AI (from receipt playbook)
-- Home Assistant on Gideon_AI (already in Phase 4 of source of truth)
-- n8n on Gideon_AI (already deployed)
-- Metabase (from receipt playbook, new dashboards added)
-- Cloudflare Workers + Access (already deployed)
-- Tailscale (sole external access path)
-- Restic (encrypted backups extend to new tables automatically)
-- ntfy (BP threshold alerts ride existing `gideon-alerts` topic)
-
-**Explicit non-dependencies:**
-
-- No third-party fitness aggregators (Strava, MyFitnessPal cloud sync, etc.) — Health Connect on-device only
-- No cloud-side SaaS for BP tracking (Omron Connect cloud is acceptable since Omron Evolv requires it for device pairing; data is mirrored locally)
-
----
+- **Added:** HealthConnect_to_HomeAssistant, Fitbit (`colinist@gmail.com`), Omron Connect apps; 6 tables in `receipts` DB (4 `biometric_*` + `bp_readings` + `medication_log`); 4 n8n workflows (daily poller, workout/sleep subscriber, BP alerter, medication reminder/log); `mcp-biometrics.thecol.in`.
+- **Reused:** Postgres, HA, n8n, Metabase, Cloudflare Workers + Access, Tailscale (sole external path), Restic, ntfy `gideon-alerts`.
+- **Not used:** Strava/MyFitnessPal sync; cloud BP SaaS except Omron Connect (required for Evolv; mirrored locally).
 
 ## 2. Identity strategy: the colinist@gmail.com Fitbit workaround
 
 ### The original constraint (resolved May 2026)
 
-The Google identity `colin@thecol.in` is a Workspace account. Fitbit accounts require personal Google accounts — Workspace accounts cannot create or sign into Fitbit. This was originally a hard block on the high-value metrics (continuous HR, RHR, HRV, sleep stages, sleep score).
+`colin@thecol.in` is a Workspace account; Workspace accounts can't use Fitbit.
 
 ### The workaround
 
-Create a personal Google account dedicated to Fitbit (`colinist@gmail.com`). Sign into the Fitbit app on the Pixel Fold under that identity. Continue to sign into Google Fit and everything else under `colin@thecol.in`.
-
-**Why this works:** Health Connect is a device-local layer, not an account-bound cloud service. It is account-agnostic for apps with write permission. The Fitbit app (under `colinist@gmail.com`) writes its data to Health Connect on the device. The HealthConnect_to_HomeAssistant bridge reads from HC and pushes to Gideon over Tailscale. The bridge does not care which Google account wrote the data, only that it lives in HC.
-
-**Identity isolation:** `colinist@gmail.com` is single-purpose. Not used for email, not used for anything else. Reduces blast radius if compromised. Vaultwarden holds credentials + TOTP. No SSO connections.
+- `colinist@gmail.com` signed into Fitbit app on Pixel Fold; Google Fit + everything else stay on `colin@thecol.in`.
+- HC is device-local, account-agnostic: Fitbit writes to HC; bridge pushes to Gideon over Tailscale.
+- Single-purpose (no email, no SSO); Vaultwarden + Authy TOTP; recovery = `colin@thecol.in`.
 
 ### What this unlocks
 
-Body metrics now flowing through HC (and therefore through Gideon's pipeline):
-
-- **Continuous background heart rate** — sample-level, written to HC throughout the day
-- **Resting heart rate** — computed by Fitbit, written to HC daily
-- **HRV (RMSSD)** — computed overnight by Fitbit, written to HC daily
-- **Sleep stages** — light/deep/REM/awake, written to HC per session
-- **Sleep score** — Fitbit's 0-100 composite, written to HC
+Via HC: continuous HR (sample-level), resting HR (daily), HRV RMSSD (overnight), sleep stages (light/deep/REM/awake), Fitbit sleep score (0-100).
 
 ### What likely remains Fitbit-app-only
 
-These are proprietary Fitbit-computed scores that historically do not write to Health Connect. Verify status periodically:
-
-- **Daily Readiness Score**
-- **Stress Management Score**
-- **Cardio Fitness Score**
-
-If any of these appear in HC after Fitbit activation, capture them. Otherwise, they remain visible only in the Fitbit app and cannot be queried by Gideon.
+**Daily Readiness Score**, **Stress Management Score**, **Cardio Fitness Score** (historically not written to HC); re-check periodically, else Gideon can't query them.
 
 ### Verification gate (run before claiming the gap is closed)
 
@@ -168,31 +127,22 @@ After 48 hours of normal wear:
 
 1. Pixel Fold → Health Connect app → Data and access → Fitbit row
 2. Confirm Fitbit has *write* permission for: Heart rate, Resting heart rate, Heart rate variability, Sleep, Sleep stages
-3. Pixel Fold → Health Connect → browse each category, confirm Fitbit-sourced data is present in the last 24h:
-   - Vitals → Heart rate: should show many samples per hour, not just workout periods
+3. Health Connect → browse each category; Fitbit data present in last 24h:
+   - Vitals → Heart rate: many samples per hour, not just workouts
    - Vitals → Resting heart rate: daily value
    - Vitals → Heart rate variability: nightly value
    - Sleep → sessions with stage breakdown
-4. If sample-level HR is missing but daily aggregates are present: partial closure. `biometric_timeseries` will be sparser than expected.
+4. Sample-level HR missing but daily aggregates present = partial closure; `biometric_timeseries` sparser.
 
 ### Privacy note
 
-Adding `colinist@gmail.com` introduces a second Google cloud surface storing body data. Fitbit cloud (under `colinist@gmail.com`) and Google Fit cloud (under `colin@thecol.in`) both retain copies. Not materially worse than the pre-existing Google Fit cloud sync, but a real expansion of cloud-held PII. Mitigation: the local mirror in Postgres is canonical; cloud copies are upstream truth Colin cannot fully control but can rotate by deleting the Fitbit account if needed.
-
----
+Second Google cloud surface holds body data (Fitbit `colinist@gmail.com` + Google Fit `colin@thecol.in`). Postgres canonical; rotate by deleting Fitbit.
 
 ## 3. Data model
 
-Add to the same Postgres database the receipt and messaging workflows use. New tables prefixed `biometric_` to avoid namespace collision. BP and medication tables sit alongside but are not `biometric_*`-prefixed because they classify differently (S3 vs S2).
+Same Postgres DB as receipt/messaging; BP/medication tables unprefixed (S3 vs S2).
 
 ```sql
--- Already enabled if you ran receipt playbook + messaging playbook:
--- CREATE EXTENSION IF NOT EXISTS pg_trgm;
--- CREATE EXTENSION IF NOT EXISTS vector;
-
--- ============================================================
--- biometric_daily: one row per metric per day
--- ============================================================
 
 CREATE TABLE biometric_daily (
     id              SERIAL PRIMARY KEY,
@@ -210,10 +160,6 @@ CREATE TABLE biometric_daily (
 
 CREATE INDEX idx_biometric_daily_date ON biometric_daily(date DESC);
 CREATE INDEX idx_biometric_daily_metric ON biometric_daily(metric);
-
--- ============================================================
--- biometric_workouts: one row per workout session
--- ============================================================
 
 CREATE TABLE biometric_workouts (
     id              SERIAL PRIMARY KEY,
@@ -238,10 +184,7 @@ CREATE TABLE biometric_workouts (
 CREATE INDEX idx_workouts_start ON biometric_workouts(start_at DESC);
 CREATE INDEX idx_workouts_type ON biometric_workouts(workout_type);
 
--- ============================================================
--- biometric_sleep: one row per sleep session
 -- With Fitbit active, stages and score populate.
--- ============================================================
 
 CREATE TABLE biometric_sleep (
     id              SERIAL PRIMARY KEY,
@@ -276,10 +219,7 @@ SELECT
     source
 FROM biometric_sleep;
 
--- ============================================================
--- biometric_timeseries: high-frequency samples
 -- With Fitbit active, HR is continuous (5-15min cadence).
--- ============================================================
 
 CREATE TABLE biometric_timeseries (
     ts              TIMESTAMPTZ NOT NULL,
@@ -294,10 +234,7 @@ CREATE TABLE biometric_timeseries (
 CREATE INDEX idx_ts_metric_ts ON biometric_timeseries(metric, ts DESC);
 CREATE INDEX idx_ts_workout ON biometric_timeseries(workout_id) WHERE workout_id IS NOT NULL;
 
--- ============================================================
--- bp_readings: one row per BP measurement (S3)
 -- Omron Evolv → Omron Connect → Fit → HC → bridge → here
--- ============================================================
 
 CREATE TABLE bp_readings (
     id              SERIAL PRIMARY KEY,
@@ -336,10 +273,6 @@ SELECT
 FROM bp_readings
 GROUP BY 1, 2;
 
--- ============================================================
--- medication_log: doses taken or explicitly skipped (S3)
--- ============================================================
-
 CREATE TABLE medication_log (
     id              SERIAL PRIMARY KEY,
     medication      TEXT NOT NULL,              -- e.g. 'lisinopril_10mg' (per-dose canonical name)
@@ -362,168 +295,73 @@ CREATE INDEX idx_med_med ON medication_log(medication);
 
 ### Metric catalog (canonical names for `biometric_daily.metric`)
 
-With Fitbit active (post-workaround):
-
-| Metric | Unit | Source | Notes |
-|---|---|---|---|
-| `steps` | count | HC | Daily total |
-| `distance` | meters | HC | Daily total |
-| `active_minutes` | min | HC | Daily total |
-| `calories_total` | kcal | HC | Active + estimated BMR |
-| `calories_active` | kcal | HC | Active only |
-| `floors` | count | HC | Stairs climbed |
-| `weight` | kg | HC | Last reading of day, manual until smart scale |
-| `body_fat_pct` | pct | HC | Manual or scale |
-| `hydration_ml` | ml | HC | If logged |
-| `resting_hr` | bpm | HC (Fitbit) | Daily, Fitbit-computed |
-| `hrv_rmssd` | ms | HC (Fitbit) | Overnight, Fitbit-computed |
-| `avg_hr` | bpm | derived | From timeseries |
-| `sleep_duration` | min | HC (Fitbit) | Per session |
-| `sleep_efficiency` | pct | HC (Fitbit) | Per session |
-| `sleep_score` | count | HC (Fitbit) | 0-100, Fitbit-computed |
-| `sodium_total` | mg | derived | From `food_log` rollup (see nutrition playbook) |
-| `calories_consumed` | kcal | derived | From `food_log` rollup |
-| `workout_count` | count | derived | From biometric_workouts |
-| `workout_minutes` | min | derived | Sum of workout durations |
-
-Fitbit-app-only (likely NOT in HC; verify per §2):
-
-| Metric | Unit | Notes |
+| Metric | Unit | Source |
 |---|---|---|
-| `daily_readiness_score` | count | If exposed via HC |
-| `stress_score` | count | If exposed via HC |
-| `cardio_fitness_score` | count | If exposed via HC |
+| `steps`, `distance`, `active_minutes` | count, meters, min | HC (daily total) |
+| `calories_total` (active + est. BMR), `calories_active` | kcal | HC |
+| `floors` | count | HC |
+| `weight` (last of day, manual until smart scale), `body_fat_pct` (manual/scale), `hydration_ml` | kg, pct, ml | HC |
+| `resting_hr`, `hrv_rmssd` (overnight) | bpm, ms | HC (Fitbit) |
+| `sleep_duration`, `sleep_efficiency`, `sleep_score` (0-100) | min, pct, count | HC (Fitbit), per session |
+| `avg_hr` | bpm | derived from timeseries |
+| `sodium_total`, `calories_consumed` | mg, kcal | derived, `food_log` rollup (nutrition playbook) |
+| `workout_count`, `workout_minutes` | count, min | derived from biometric_workouts |
 
----
+Only if exposed via HC (verify §2): `daily_readiness_score`, `stress_score`, `cardio_fitness_score`.
 
 ## 4. Phase B1 — On-device pipeline (watch → Fitbit/Google Fit → Health Connect)
 
-This phase mostly happens automatically. Verification only.
-
 ### B1.1 Watch setup with Fitbit re-enabled
 
-1. On the watch: Settings → System → confirm Wear OS version is current
-2. On Pixel Fold: Fitbit app → sign in with `colinist@gmail.com` (create the account first if needed; use Vaultwarden-generated password + TOTP)
-3. Fitbit app → device pairing → pair the Pixel Watch
-4. Confirm watch shows "Connected" in both Fitbit app and Pixel Watch app
+Wear OS current (Settings → System); Fitbit app → sign in `colinist@gmail.com` (create first; Vaultwarden password + TOTP) → pair Pixel Watch; "Connected" in Fitbit + Pixel Watch apps.
 
 ### B1.2 Google Fit (already in place under colin@thecol.in)
 
-1. On Pixel Fold: confirm Google Fit is installed and signed into `colin@thecol.in`
-2. Permissions → Health Connect → grant Google Fit write access to all categories
-3. Both Fitbit (under colinist) and Google Fit (under colin) now write to the same Health Connect store on the device
+Signed into `colin@thecol.in`; Permissions → Health Connect → write to all categories.
 
 ### B1.3 Omron Evolv pairing
 
-1. On Pixel Fold: install Omron Connect, sign in (create Omron account)
-2. Pair Omron Evolv via Bluetooth following app prompts
-3. Omron Connect → Settings → connect to Google Fit → grant write access
-4. BP readings now flow: Evolv → Omron Connect → Google Fit → Health Connect
+Install Omron Connect, create account, pair Evolv via Bluetooth; Settings → connect to Google Fit → grant write. Flow: Evolv → Omron Connect → Google Fit → HC.
 
 ### B1.4 Verify Health Connect has data
 
-After ~24 hours of normal wear:
-
-1. On Pixel Fold: open Health Connect (Settings → Apps → Health Connect, or standalone app)
-2. Spot-check each category:
-   - Activity → Steps, Distance, Active calories
-   - Vitals → Heart rate (should now show continuous samples, not just workout)
-   - Vitals → Resting heart rate, HRV
-   - Sleep → sessions with stage breakdown
-   - Vitals → Blood pressure (after first Omron reading)
-3. Confirm data source attribution for each — Fitbit for HR/sleep, Google Fit for steps/workouts, Omron Connect for BP
-
-If anything missing: see §2 verification gate; usually a permissions issue after Android updates.
+After ~24h: Activity (Steps, Distance, Active calories); Vitals (continuous Heart rate, Resting HR, HRV, Blood pressure after first reading); Sleep sessions with stages. Sources: Fitbit = HR/sleep, Google Fit = steps/workouts, Omron = BP. Missing: §2 gate; usually Android-update permissions.
 
 ### B1.5 What to expect (post-workaround)
 
-Normal day's data after B1 is complete:
-
-- Steps, distance, active minutes: continuous via Google Fit
-- HR: continuous via Fitbit (~5-15 minute cadence)
-- Sleep: full session with stages and score via Fitbit
-- Workouts: explicit-start sessions with GPS + HR
-- BP: per reading via Omron (target: AM + PM daily, per doctor)
-
----
+Steps continuous (Google Fit); HR ~5-15 min cadence; sleep with stages + score; workouts with GPS + HR; BP per reading (AM + PM daily, per doctor).
 
 ## 5. Phase B2 — Health Connect → Home Assistant bridge
 
-The bridge is `AyraHikari/HealthConnect_to_HomeAssistant`, an open-source Android app. Battery-efficient (uses WorkManager with foreground service for reliability), maintained on F-Droid and GitHub.
+Bridge = `AyraHikari/HealthConnect_to_HomeAssistant` (Android, WorkManager + foreground service, F-Droid/GitHub).
 
 ### B2.1 Install bridge app
 
-1. On Pixel Fold: install F-Droid client if not already
-2. F-Droid: search "Health Connect to Home Assistant" → install
-3. Open the app
+F-Droid → "Health Connect to Home Assistant" → install, open.
 
 ### B2.2 Grant Health Connect permissions
 
-In the bridge app:
-
-1. Tap "Allow All" on the permission prompt
-2. Confirm read access to: Steps, Distance, Active Calories, Heart Rate, Resting Heart Rate, HRV, Exercise sessions, Sleep (including stages), Weight, Hydration, Body Temperature, Blood Oxygen, **Blood Pressure**
-3. Allow background sync if prompted
+"Allow All"; confirm read: Steps, Distance, Active Calories, Heart Rate, Resting Heart Rate, HRV, Exercise sessions, Sleep (including stages), Weight, Hydration, Body Temperature, Blood Oxygen, **Blood Pressure**; allow background sync.
 
 ### B2.3 Configure Home Assistant target
 
-The bridge app needs HA's URL and a long-lived access token.
+HA: Profile → Security → Long-lived access tokens → "Create Token" → "Health Connect Bridge" → Vaultwarden. Bridge app:
 
-In Home Assistant on Gideon_AI:
-
-1. Profile → Security → Long-lived access tokens
-2. Click "Create Token"
-3. Name: "Health Connect Bridge"
-4. Save the token in Vaultwarden
-
-In the bridge app on Pixel Fold:
-
-1. Enter HA URL: use Tailscale name (e.g. `http://homeassistant:8123` if Magic DNS is set up, or the Tailnet IP)
-2. Paste the access token
-3. Set sensor entity prefix to `health_connect_` (default is fine)
-4. Set sync interval to 15 minutes
-5. Toggle on "Background sync"
-6. Tap "Login" → confirm green checkmark
+HA URL via Tailscale name (e.g. `http://homeassistant:8123`, Magic DNS, or Tailnet IP); paste token; entity prefix `health_connect_` (default); sync 15 minutes; "Background sync" on; "Login" → green checkmark.
 
 ### B2.4 Verify HA receives data
 
-Wait 15 minutes, then in Home Assistant:
-
-1. Developer Tools → States
-2. Filter by `health_connect`
-3. Should see entities including:
-   - `sensor.health_connect_steps`
-   - `sensor.health_connect_distance`
-   - `sensor.health_connect_active_calories`
-   - `sensor.health_connect_total_calories`
-   - `sensor.health_connect_active_minutes`
-   - `sensor.health_connect_resting_heart_rate`
-   - `sensor.health_connect_hrv`
-   - `sensor.health_connect_heart_rate` (continuous now)
-   - `sensor.health_connect_sleep_session` (with stages attribute)
-   - `sensor.health_connect_weight` (if logged)
-   - `sensor.health_connect_blood_pressure_systolic`
-   - `sensor.health_connect_blood_pressure_diastolic`
-
-If entities missing: bridge app's "Last sync history" shows errors. Common fixes: regenerate HA token, verify Tailscale connectivity, check Health Connect permissions still granted after Android updates.
+After 15 min: HA Developer Tools → States → filter `health_connect`. Expect `sensor.health_connect_` + `steps`, `distance`, `active_calories`, `total_calories`, `active_minutes`, `resting_heart_rate`, `hrv`, `heart_rate` (continuous), `sleep_session` (stages attribute), `weight` (if logged), `blood_pressure_systolic`, `blood_pressure_diastolic` (full names e.g. `sensor.health_connect_blood_pressure_systolic`, `sensor.health_connect_blood_pressure_diastolic`). Missing: check bridge "Last sync history"; regenerate HA token, verify Tailscale, recheck HC permissions.
 
 ### B2.5 Battery cost
 
-Real-world: 1-2% per day with 15-minute sync interval. Fitbit app adds another ~3-5% per day for continuous HR. Total: ~5-7% per day for the full pipeline.
-
----
+Bridge 1-2%/day at 15-min interval, Fitbit app +3-5%/day; total ~5-7%/day.
 
 ## 6. Phase B3 — Home Assistant → Postgres
 
-Workflows: daily metrics poller, workout/sleep event subscriber, BP reading subscriber, and (per §B9) medication reminder/log.
-
 ### B3.1 HA REST API token
 
-Create a separate long-lived access token in HA for n8n (don't reuse the bridge app's token):
-
-1. HA Profile → Security → Create Token → "n8n Biometrics Pipeline"
-2. Save in Vaultwarden
-3. Add to n8n credentials store
+Separate token (not bridge's): HA Profile → Security → Create Token → "n8n Biometrics Pipeline" → Vaultwarden → n8n credentials.
 
 ### B3.2 Daily metrics workflow
 
@@ -558,8 +396,6 @@ Create a separate long-lived access token in HA for n8n (don't reuse the bridge 
 
 ### B3.3 Continuous HR timeseries workflow
 
-With Fitbit active, the HR entity in HA updates with each Fitbit sample. Capture them:
-
 ```
 [State Change Trigger via HA WebSocket]
    Listen for sensor.health_connect_heart_rate state updates
@@ -573,7 +409,7 @@ With Fitbit active, the HR entity in HA updates with each Fitbit sample. Capture
    ON CONFLICT (ts, metric, source) DO NOTHING;
 ```
 
-Daily roll-up cron (runs at 02:00 Pacific):
+Daily roll-up cron (02:00 Pacific):
 
 ```sql
 INSERT INTO biometric_daily (date, metric, value, unit, source)
@@ -592,8 +428,6 @@ ON CONFLICT (date, metric, source) DO UPDATE SET value = EXCLUDED.value;
 ```
 
 ### B3.4 Workout session workflow
-
-Workouts come in as state changes on `sensor.health_connect_exercise` with attributes containing session details:
 
 ```
 [State Change Trigger via HA WebSocket]
@@ -614,8 +448,6 @@ Workouts come in as state changes on `sensor.health_connect_exercise` with attri
 ```
 
 ### B3.5 Sleep session workflow
-
-Sleep is one row per session, typically once per day after wake-up. With Fitbit active, stages and score populate:
 
 ```
 [Cron Trigger: every hour, 6am-noon Pacific]
@@ -650,40 +482,25 @@ Sleep is one row per session, typically once per day after wake-up. With Fitbit 
 
 ### B3.7 Backfill historical data
 
-With Fitbit reactivated, run a one-time historical pull on the day you set everything up:
-
-**Option A — Google Takeout** (recommended): Takeout includes Fitbit history (under colinist) + Google Fit history (under colin). One-shot, manual download, n8n ingests JSON → Postgres. Covers months/years of pre-existing data.
-
-**Option B — Fitbit Web API**: OAuth flow with the Fitbit dev portal under `colinist@gmail.com`. Rate-limited (150 req/hr) but allows scripted backfill. Useful if Takeout misses fields.
-
-**Option C — Skip**: forward-looking accumulation is enough for most queries within a few weeks.
-
-Recommendation: do Takeout (Option A) on activation day to get the historical curve. Run quarterly as belt-and-suspenders (Google Fit cloud REST is deprecating end of 2026; Takeout remains).
-
----
+- **A, Google Takeout (recommended):** Fitbit (colinist) + Google Fit (colin) history; manual download, n8n ingests JSON → Postgres; covers months/years of pre-existing data. Do on activation day; rerun quarterly (Google Fit cloud REST deprecates end of 2026; Takeout remains).
+- **B, Fitbit Web API:** OAuth via Fitbit dev portal under `colinist@gmail.com`; 150 req/hr; if Takeout misses fields.
+- **C, Skip:** forward accumulation suffices.
 
 ## 7. Phase B4 — Augmentations (largely obviated by Fitbit reactivation)
 
-The Fitbit workaround (§2) recovers most of what Phase B4 was designed to compensate for. Phase B4 becomes optional and largely unnecessary.
-
 ### B4.1 Still potentially useful
 
-- **Sleep as Android** — only if you discover Fitbit sleep tracking is unreliable for you personally (some users find the Pixel Watch's Fitbit sleep detection misses naps or short sessions). Decide after 2-3 weeks of Fitbit sleep data.
+- **Sleep as Android only if Fitbit sleep is unreliable** (decide after 2-3 weeks; can miss naps/short sessions).
 
 ### B4.2 No longer needed
 
-- **Heart Analyzer for Wear OS** — Fitbit continuous HR makes this redundant. Skip.
-- **Bouncer (Wear OS)** — Fitbit keeps HR sensor active. Skip.
+- Heart Analyzer for Wear OS (redundant with Fitbit HR); Bouncer (Fitbit keeps HR sensor active). Skip.
 
 ### B4.3 If Fitbit verification (§2) reveals partial closure
 
-If sample-level HR is missing but daily aggregates flow: Heart Analyzer can backfill the timeseries. Otherwise skip.
-
----
+Sample-level HR missing: Heart Analyzer can backfill timeseries; else skip.
 
 ## 8. Phase B5 — Cross-domain queries (the magic)
-
-This is why we put biometric data in the same Postgres database as everything else. These queries are not possible in any commercial fitness app. New BP/medication-related queries added.
 
 ### B5.1 Biometrics × Finance
 
@@ -836,17 +653,15 @@ GROUP BY td.date, d_steps.value, d_active.value, s.duration_min, s.score
 ORDER BY td.date;
 ```
 
----
-
 ## 9. Phase B6 — MCP wrapper
 
 ### B6.1 Architecture
 
-Separate MCP wrapper at `mcp-biometrics.thecol.in`. Same rationale as messaging: privacy posture is meaningfully stricter, dedicated access control, explicit scope claim required. BP readings and medication adherence are S3; standard biometrics are S2.
+Separate wrapper `mcp-biometrics.thecol.in`, dedicated access control, explicit scope claim. BP/medication = S3; rest S2.
 
 ### B6.2 Cloudflare Worker setup (per source of truth §7.3)
 
-Same shape as `mcp-messages` from the messaging playbook. **Tailnet devices auto-grant `biometrics:read`; work laptop default-denies. BP and medication reads require additional `medical:read` scope subject to §7.10 per-call grant.**
+Like `mcp-messages` (messaging playbook). **Tailnet devices auto-grant `biometrics:read`; work laptop default-denies. BP/medication reads also need `medical:read` scope, subject to §7.10 per-call grant.**
 
 ```typescript
 // mcp-biometrics worker
@@ -874,14 +689,13 @@ export default {
     }
     const response = await handleMCP(request, env);
     const newHeaders = new Headers(response.headers);
-    // S3 medical queries get x-data-class: S3; standard biometrics stay S2
     newHeaders.set('x-data-class', isMedicalQuery ? 'S3' : 'S2');
     return new Response(response.body, { status: response.status, headers: newHeaders });
   }
 };
 ```
 
-The `x-data-class` header pins downstream LLM calls to local Qwen3-14B per §7.2. **Biometric data never escalates to Anthropic API.**
+`x-data-class` pins downstream LLM calls to local Qwen3-14B (§7.2). **Biometric data never escalates to Anthropic API.**
 
 ### B6.3 MCP tools
 
@@ -964,82 +778,46 @@ tools: [
 
 From `ai.thecol.in` after deploy:
 
-**S2 (standard biometrics, no per-call grant):**
-- "How active have I been this week vs last week?"
-- "HRV trend over the past month"
-- "Sleep score average — last 30 days vs prior 30 days"
-- "Did my activity drop during the Berlin trip?"
-
-**S3 (medical, phone-tap each query):**
-- "BP averages — last 7 days morning vs evening"
-- "Days I missed an evening lisinopril dose in the last month"
-- "Show BP vs prior-night sleep duration for the past 30 days"
-- "How does morning BP correlate with prior-day sodium?"
-- "Adherence rate — last 30 days"
-
----
+- S2 (no per-call grant): "How active have I been this week vs last week?" · "HRV trend over the past month" · "Sleep score average — last 30 days vs prior 30 days" · "Did my activity drop during the Berlin trip?"
+- S3 (phone-tap each): "BP averages, last 7 days morning vs evening" · "Days I missed an evening lisinopril dose in the last month" · "Show BP vs prior-night sleep duration for the past 30 days" · "How does morning BP correlate with prior-day sodium?" · "Adherence rate — last 30 days"
 
 ## 10. Phase B7 — Dashboards (baseline)
 
 ### B7.1 Metabase dashboards
 
-Reuse Metabase from receipt playbook. Create a "Biometrics" collection:
-
-- **Daily snapshot** — today's steps, active minutes, weight, resting HR, HRV, sleep score
-- **Activity heatmap** — GitHub-style calendar showing daily steps vs target
-- **Workout log** — sessions per week, total duration, avg HR by type
-- **Workout type breakdown** — pie chart, last 90 days
-- **Steps trend** — rolling 30-day average, line chart
-- **Weight trend** — line chart with target overlay
-- **Sleep dashboard** — duration, efficiency, stages stacked bar, score trend
-- **HRV trend** — rolling 7-day average with annotations on travel/illness days
-
-Hypertension-specific dashboards live in §B10.
+"Biometrics" collection: daily snapshot (steps, active min, weight, resting HR, HRV, sleep score); steps heatmap vs target; workout log (sessions/week, duration, avg HR by type) + type pie (90 days); steps trend (30-day avg); weight trend (target overlay); sleep (duration, efficiency, stacked stages, score); HRV trend (7-day avg, travel/illness annotations). Hypertension: See §B10.
 
 ### B7.2 Cross-domain panel
 
-A single Metabase dashboard combining biometric and non-biometric data:
-
-- **Activity vs travel days** — bar chart, average steps on travel vs home
-- **Workouts vs spend** — does spending change on workout days?
-- **Activity vs message volume** — scatter plot
+Steps travel vs home days; workouts vs spend; activity vs message volume (scatter).
 
 ### B7.3 Phone-friendly dashboard
 
-Open WebUI handles charts inline. Ask: "Generate a step count chart for the last 30 days" → AI returns SVG that renders in chat. Works well on Pixel Fold inner screen.
-
-For permanent quick-access: a tiny custom dashboard at `biometrics.thecol.in` (CF Access gated, single-user) that hits Postgres directly. Optional, ~2 hours of build.
-
----
+- Open WebUI renders charts inline (SVG, e.g. "Generate a step count chart for the last 30 days"); works on Pixel Fold inner screen.
+- Optional tile `biometrics.thecol.in` (CF Access, single-user, direct Postgres), ~2 hours build.
 
 ## 11. Phase B8 — Privacy hardening
 
 ### B8.1 Network access
 
-- `mcp-biometrics.thecol.in` — Cloudflare Access, single-user policy, MFA required, 12h session expiry.
-- `biometrics:read` (S2) auto-granted to Tailnet devices, default-denied to work laptop.
-- `medical:read` (S3) requires §7.10 per-call grant on every invocation, regardless of device.
-- Postgres data: localhost binding only, no LAN exposure.
-- HA REST API token for n8n: stored in n8n credentials (encrypted at rest by n8n).
-- HA REST API token for bridge app: stored in Vaultwarden, only on the Pixel Fold.
+- `mcp-biometrics.thecol.in`: Cloudflare Access, single-user, MFA required, 12h session expiry.
+- `biometrics:read` (S2) auto-granted to Tailnet devices, default-denied to work laptop; `medical:read` (S3) needs §7.10 per-call grant every invocation, any device.
+- Postgres: localhost only, no LAN exposure.
+- n8n HA token: n8n credentials (encrypted at rest). Bridge token: Vaultwarden, only on Pixel Fold.
 
 ### B8.2 Encryption
 
-- Disk: Gideon_AI's NVMe is LUKS-encrypted (verified during Phase 1 setup per source of truth).
-- Postgres data inherits disk encryption.
-- Backups: Restic encrypts client-side; B2 only sees ciphertext.
+Gideon_AI NVMe LUKS-encrypted (verified Phase 1); Restic client-side, B2 sees only ciphertext.
 
 ### B8.3 Backup scope
 
-Already in scope from receipt playbook (`pg_dump receipts` includes the `biometric_*`, `bp_readings`, and `medication_log` tables automatically). No additional Restic config needed.
+`pg_dump receipts` covers `biometric_*`, `bp_readings`, `medication_log`. No additional Restic config needed.
 
 ### B8.4 What NEVER syncs externally
 
-Hard exclusions in n8n workflows:
-
-- Google Sheets sync: WHERE clause excludes all `biometric_*`, `bp_readings`, `medication_log` tables
+- Google Sheets sync: WHERE clause excludes all `biometric_*`, `bp_readings`, `medication_log`
 - Any XLSX export endpoint: explicit allowlist, none of these on it
-- AnythingLLM RAG: receipts knowledge base does not include any of these tables
+- AnythingLLM RAG: receipts knowledge base includes none of these tables
 
 ### B8.5 Right-to-delete
 
@@ -1059,9 +837,11 @@ restic backup /var/lib/postgresql/data
 
 ### B8.6 Retention policy with TTL (per source of truth §7.4)
 
-| Table | TTL | Notes |
+TTLs per `thecolinsourceoftruth.md` §7.4:
+
+| Table | TTL | Note |
 |---|---|---|
-| `biometric_timeseries` (HR sample-level) | **2 years** | Higher volume now with continuous Fitbit HR |
+| `biometric_timeseries` (HR sample-level) | **2 years** | Higher volume with continuous Fitbit HR |
 | `biometric_daily` | Indefinite | |
 | `biometric_workouts` | Indefinite | |
 | `biometric_sleep` | Indefinite | |
@@ -1078,35 +858,23 @@ RETURNING ts;
 
 ### B8.7 LiteLLM domain-aware routing (per source of truth §7.2)
 
-Locked rule: any LLM call whose retrieved context includes rows from `biometric_*`, `bp_readings`, or `medication_log` tables stays on local Qwen3-14B. Never escalates to Anthropic API.
-
-The `mcp-biometrics` worker tags every response with `x-data-class: S2` (or `S3` for medical queries per B6.2). LiteLLM's pre-call hook pins any conversation that has touched S2/S3 data to the local provider for the rest of its life. See messaging playbook M7.4.1 for the routing hook code.
-
-The honest tradeoff: complex queries on biometrics will be lower quality. That's the privacy floor. No carve-outs.
+- Locked: LLM calls with `biometric_*`, `bp_readings`, `medication_log` in context stay on local Qwen3-14B; never Anthropic API (§7.2, §7.10).
+- Accepted tradeoff: complex biometric queries get lower quality; that is the privacy floor. No carve-outs.
+- Worker tags `x-data-class: S2` (`S3` medical, B6.2); LiteLLM pre-call hook pins any conversation that touched S2/S3 data to local for the rest of its life. Hook code: messaging playbook M7.4.1.
 
 ### B8.8 Health Connect itself
 
-Health Connect on Android is local-only by default. Apps with permission can read/write but data doesn't sync to Google's cloud unless an app explicitly opts in. **Google Fit DOES sync** (under `colin@thecol.in`). **Fitbit DOES sync** (under `colinist@gmail.com`). Both cloud surfaces hold copies you cannot fully disable while keeping the apps functional. Mitigation: Postgres is canonical; cloud copies are upstream you can rotate by deleting the Fitbit/Fit accounts if needed.
+HC local-only by default. **Google Fit DOES sync** (`colin@thecol.in`); **Fitbit DOES sync** (`colinist@gmail.com`); neither fully disableable while keeping the apps functional. Postgres canonical; rotate by deleting accounts.
 
 ### B8.9 colinist@gmail.com account hygiene
 
-- Single-purpose account (Fitbit only — no email use, no SSO connections to anything else)
-- Strong password generated by Vaultwarden, stored in Vaultwarden
-- TOTP enabled (Authy)
-- Recovery email = `colin@thecol.in`
-- Account audit on the quarterly §7.11 check-in: confirm no new connected apps, no unfamiliar activity in Google Account → Security
-
----
+Single-purpose (Fitbit only; no email, no SSO); Vaultwarden password; Authy TOTP; recovery `colin@thecol.in`; quarterly §7.11 check-in: no new connected apps or unfamiliar activity (Google Account → Security).
 
 ## 12. Phase B9 — Hypertension automation
 
-*New section May 2026 following BP diagnosis. Builds the actionable layer on top of the data plumbing in B3.*
-
 ### B9.1 BP threshold alerting
 
-Doctor sets the threshold; this section assumes 140/90 as the default flag (`flagged_high` column auto-computes). Configure your real numbers in Vaultwarden notes and update the column generation if different.
-
-**Flow:**
+Doctor sets threshold; default 140/90 (`flagged_high` auto-computes); record real numbers in Vaultwarden notes, update column generation if different.
 
 ```
 Omron reading → Omron Connect → Fit → HC → bridge → HA
@@ -1124,8 +892,6 @@ Omron reading → Omron Connect → Fit → HC → bridge → HA
                                         path: incidents/bp/{date}.md
 ```
 
-**ntfy payload example:**
-
 ```json
 {
   "topic": "gideon-alerts",
@@ -1141,12 +907,9 @@ Omron reading → Omron Connect → Fit → HC → bridge → HA
 }
 ```
 
-**Notification routing:** Uses `gideon-alerts` (sound + push) per source-of-truth notification topology. Not `gideon-incidents` (which is silent live commentary). BP flags meet the bar for active phone interruption.
+**Routing:** `gideon-alerts` (sound + push), not `gideon-incidents` (silent live commentary).
 
-**Two-tier threshold (optional refinement, decide with doctor):**
-
-- Tier 1 (flag): default 140/90 — sends ntfy
-- Tier 2 (urgent): e.g. 180/110 — sends ntfy + Discord webhook + emails colin@thecol.in
+**Two-tier threshold (optional, with doctor):** Tier 1 140/90 → ntfy; Tier 2 urgent e.g. 180/110 → ntfy + Discord webhook + email colin@thecol.in.
 
 ```sql
 -- Add tier column if doctor wants two thresholds
@@ -1158,9 +921,7 @@ ALTER TABLE bp_readings
 
 ### B9.2 Medication tracking
 
-Stack-native approach: HA `input_boolean` + Companion app push notification + n8n logging. Cleaner than installing Medisafe and trying to bridge it.
-
-**HA entities:**
+HA `input_boolean` + Companion push + n8n logging (not bridging Medisafe).
 
 ```yaml
 # configuration.yaml
@@ -1184,8 +945,6 @@ input_datetime:
     has_date: false
     initial: "20:00:00"
 ```
-
-**HA automation — dose reminder:**
 
 ```yaml
 automation:
@@ -1222,7 +981,7 @@ automation:
           dose: morning
 ```
 
-**n8n medication logger (called by HA rest_command):**
+n8n medication logger (HA rest_command):
 
 ```
 [Webhook trigger from HA] → 
@@ -1242,7 +1001,7 @@ automation:
   );
 ```
 
-**n8n missed-dose detector (runs hourly):**
+n8n missed-dose detector (hourly):
 
 ```sql
 -- Find scheduled doses with no log entry, >2 hours past scheduled time
@@ -1269,7 +1028,7 @@ WHERE scheduled < NOW() - INTERVAL '2 hours'
   );
 ```
 
-Triggers a `gideon-alerts` ntfy ("BP med missed: morning dose"). Quiet during overnight hours.
+Triggers `gideon-alerts` ntfy ("BP med missed: morning dose"). Quiet during overnight hours.
 
 ### B9.3 Reset booleans nightly
 
@@ -1287,44 +1046,40 @@ automation:
             - input_boolean.bp_med_evening_taken
 ```
 
-The Postgres log retains history; HA booleans are just today's UI state.
+Postgres keeps history; HA booleans = today's UI state only.
 
 ### B9.4 What this is NOT
 
-- Not a clinical-decision system. Threshold alerts notify you; they do not call 911, do not message the doctor, do not adjust dosing.
-- Not a substitute for the doctor's BP cuff in their office. Home readings supplement but don't replace clinic measurements.
-- Not validated against the Omron Evolv's specific accuracy in your home environment. Have the doctor compare Omron readings against their clinic cuff once.
-
----
+- Not a clinical-decision system: alerts notify you; they do not call 911, do not message the doctor, do not adjust dosing.
+- Not a substitute for the doctor's office cuff; home readings supplement clinic measurements.
+- Omron Evolv accuracy not validated at home; have the doctor compare it against their clinic cuff once.
 
 ## 13. Phase B10 — Hypertension dashboard
 
-Dedicated Metabase dashboard at `metabase.thecol.in/dashboard/hypertension`. Single page, mobile-friendly layout (the Pixel Fold inner screen is the primary viewing device when checking trends).
+`metabase.thecol.in/dashboard/hypertension`: single page, mobile-first (Pixel Fold inner screen primary).
 
 ### B10.1 Cards (top to bottom)
 
-1. **7-day BP summary** — table with AM/PM averages, flagged-high count, vs prior 7 days. One row of numbers; tells you "is this week better than last."
-2. **30-day BP trend** — line chart, two lines (systolic, diastolic), separate AM/PM. Reference line at threshold.
-3. **Sleep × BP scatter** — x-axis: prior night sleep duration (or score). y-axis: morning systolic. 30-day window. Shows whether your sleep matters for your BP.
-4. **Sodium × BP scatter** — x-axis: prior-day sodium total (from `food_log`). y-axis: morning systolic. 30-day window. The query most likely to confirm what your doctor is telling you about salt.
-5. **Medication adherence** — bar chart, last 30 days. Each day: ✓ ✓ (both doses) / ✓ - (one taken) / - - (both missed). Adherence rate % overlay.
-6. **BP × adherence overlay** — line chart with adherence shaded background. Visual: did BP rise the week you skipped doses?
-7. **Flagged readings log** — table of all flagged-high readings in the last 90 days, with sleep/sodium/adherence context inline.
-8. **Symptom journal entries** — text feed from Obsidian `gideon/health/symptom-journal.md` (manual notes you write when something feels off).
+1. **7-day BP summary:** AM/PM averages, flagged-high count, vs prior 7 days
+2. **30-day BP trend:** systolic + diastolic lines, separate AM/PM, threshold line
+3. **Sleep × BP scatter:** prior-night sleep duration (or score) vs morning systolic, 30 days
+4. **Sodium × BP scatter:** prior-day `food_log` sodium vs morning systolic, 30 days
+5. **Medication adherence:** 30-day daily bar (✓ ✓ both / ✓ - one / - - none), adherence % overlay
+6. **BP × adherence overlay:** line, adherence as shaded background
+7. **Flagged readings log:** flagged-high last 90 days, sleep/sodium/adherence inline
+8. **Symptom journal entries:** feed from Obsidian `gideon/health/symptom-journal.md` (manual)
 
 ### B10.2 Build approach
 
-Each card is a Metabase question. Postgres views from §3 (`v_bp_daily`, `v_biometric_sleep_by_date`) and from nutrition playbook (`v_food_daily`) do the heavy lifting; Metabase cards are mostly SELECTs against those views.
+Metabase questions on views `v_bp_daily`, `v_biometric_sleep_by_date` (§3), `v_food_daily` (nutrition playbook).
 
 ### B10.3 Sharing
 
-Dashboard is single-user (you only). Do **not** share publicly. Do **not** generate an unlisted-link "send to doctor" version — instead, export specific charts as PNG/PDF when you actually want to share with the doctor.
-
-A read-only export to PDF on a quarterly cadence is fine for taking to appointments. n8n can automate that → Paperless ingest → searchable record.
+Single-user. Do **not** share publicly; do **not** generate an unlisted-link "send to doctor" version (export specific charts as PNG/PDF). Quarterly read-only PDF for appointments OK (n8n → Paperless).
 
 ### B10.4 Mobile entry path
 
-On the Pixel Fold, a HA Companion shortcut tile labeled "Log BP" (already happens automatically via Omron, but a manual fallback for the days the Bluetooth pair fails):
+HA Companion tile "Log BP": manual fallback when Omron pairing fails (rare).
 
 ```yaml
 # HA scripts.yaml
@@ -1342,83 +1097,45 @@ script:
           notes: "manual entry"
 ```
 
-Rarely used in practice; Omron's BT pairing is reliable. Built once for the day it fails.
-
----
-
 ## 14. What works, what's fragile
 
 ### Works reliably
 
-- **Steps, distance, active minutes via Google Fit + Health Connect.** Stable.
-- **Workout sessions** with GPS, duration, distance, HR-during-workout, calories, pace.
-- **Continuous HR, RHR, HRV, sleep stages, sleep score** (post-Fitbit workaround). Verify per §2 before trusting.
-- **HealthConnect_to_HomeAssistant bridge.** Battery-friendly, well-maintained.
-- **BP readings via Omron Evolv → HC.** Reliable when Bluetooth pairs; rare failures handled by manual entry path (§B10.4).
-- **Postgres + n8n pipeline.** Battle-tested in your stack.
-- **Cross-domain queries.** Once data accumulates 4-8 weeks, correlations become meaningful.
-- **BP threshold ntfy alerts.** Simple, reliable, no LLM in the path.
-- **Medication tracking via HA boolean + n8n.** Cleaner than any third-party med-tracker app.
+Steps/workouts; HR, RHR, HRV, sleep stages + score (verify §2); bridge; BP via Omron → HC (failures: manual entry §B10.4); Postgres + n8n; cross-domain queries (meaningful after 4-8 weeks); BP ntfy alerts (no LLM in path); medication tracking.
 
 ### Fragile
 
-- **Fitbit-app-only proprietary scores** (Daily Readiness, Stress, Cardio Fitness) — likely never reach HC, monitor for changes
-- **HR samples can drop out** when watch loses skin contact. Affects timeseries density, not data integrity.
-- **Bridge app permissions can revoke after Android updates.** Major Android versions sometimes reset HC grants. Quarterly verification (§7.11) catches this.
-- **Google Fit cloud REST API deprecation end of 2026.** Affects only the cloud REST path — Health Connect path is unaffected. Affects Takeout backfill cadence post-deprecation.
-- **Daylight savings + international timezone bugs.** Sleep aggregation `(end_at AT TIME ZONE 'America/Los_Angeles')` is correct for home but international travel may misattribute sleep dates by ±1 day. Acceptable noise.
-- **colinist@gmail.com account.** A second Google account adds attack surface. Mitigated by hygiene rules in §B8.9 but not eliminated.
-- **Omron BT pair drops occasionally.** Manual entry path covers it.
-- **Medication false-misses if HA goes down at dose time.** Mitigation: HA is Tier 1 in self-heal (§6.5); restart is fast. Worst case: log entry retroactively from phone.
+- HR samples drop when watch loses skin contact (density, not integrity)
+- Bridge permissions can revoke after major Android updates; quarterly check (§7.11)
+- Google Fit cloud REST API deprecates end of 2026 (HC unaffected; affects Takeout cadence)
+- DST/travel: `(end_at AT TIME ZONE 'America/Los_Angeles')` may misattribute sleep dates ±1 day (acceptable)
+- `colinist@gmail.com` adds attack surface (§B8.9); Omron BT pair drops occasionally (manual entry)
+- Medication false-misses if HA down at dose time; HA is Tier 1 in self-heal (§6.5); log retroactively from phone
 
 ### Doesn't work / out of scope
 
-- **Apple Health import.** No iOS device. Skip.
-- **Recovery scoring without Fitbit's algorithm.** HRV alone is captured; "Daily Readiness" specifically remains Fitbit-app-only.
-- **Investment-grade body composition tracking.** Smart scale decision deferred — manual weight only for now.
-- **Real-time SpO2 alerting.** Watch captures spot SpO2 during sleep, but no continuous alerting.
+Apple Health import (no iOS device); recovery scoring without Fitbit's algorithm (HRV captured; "Daily Readiness" stays Fitbit-app-only); investment-grade body composition (smart scale deferred; manual weight); real-time SpO2 alerting (spot SpO2 during sleep only).
 
 ### Estimated build time
 
-| Phase | Effort | Notes |
-|---|---|---|
-| B1 — On-device verification (with Fitbit + Omron) | 45 min | Includes colinist account creation, Omron pairing |
-| B2 — Bridge app setup | 30 min | |
-| B3 — n8n workflows (daily + workouts + sleep + HR timeseries + BP) | 3-4 hours | |
-| B4 — Augmentations (probably skipped) | 0-1 hour | Only if Fitbit verification reveals gaps |
-| B5 — Cross-domain SQL | 1 hour | Query authoring |
-| B6 — MCP wrapper | 3-4 hours | More tools than the prior spec, includes S3 medical gating |
-| B7 — Baseline dashboards | 1-2 hours | Metabase questions |
-| B8 — Privacy hardening | 30 min | Verification |
-| **B9 — Hypertension automation** | **2-3 hours** | BP alerts + med tracking + missed-dose detector |
-| **B10 — Hypertension dashboard** | **2 hours** | 8 Metabase cards |
-| **Total** | **~14-19 hours active** | Spread over 2-3 weekends |
+B1 on-device verification (Fitbit + Omron, incl. colinist account) 45 min · B2 bridge 30 min · B3 n8n workflows (daily + workouts + sleep + HR timeseries + BP) 3-4 hours · B4 augmentations (probably skipped; only if gaps) 0-1 hour · B5 cross-domain SQL 1 hour · B6 MCP wrapper (incl. S3 medical gating) 3-4 hours · B7 baseline dashboards 1-2 hours · B8 privacy hardening (verification) 30 min · **B9 hypertension automation 2-3 hours** · **B10 hypertension dashboard 2 hours** (8 Metabase cards) · **Total ~14-19 hours active**, over 2-3 weekends.
 
 ### Estimated ongoing cost
 
-- All self-hosted: **$0/month**
-- bge-m3 / Haiku not used in this pipeline
-- Storage: trivial. ~15KB/day across all metrics (up from 10KB pre-Fitbit due to continuous HR).
-- Battery: ~5-7% per day on Pixel Fold for the full pipeline (Fitbit + bridge)
-
----
+All self-hosted **$0/month** (bge-m3 / Haiku not used); storage ~15KB/day (up from 10KB pre-Fitbit); battery ~5-7%/day on Pixel Fold.
 
 ## 15. Deployment order
 
-Sequence the phases:
+1. **B1:** verify on-device pipeline; run §2 gate explicitly.
+2. **B2:** bridge; confirm HA sees Fitbit metrics + BP.
+3. **B3:** n8n → Postgres; accumulate 1-2 weeks.
+4. **B9 parallel with B3:** BP alerts + med tracking live from day one of diagnosis.
+5. **B5, B7:** once data exists.
+6. **B10:** once 2-4 weeks of BP + medication + sleep data.
+7. **B6:** once `biometric_daily`, `bp_readings`, `medication_log` have enough rows.
+8. **B4:** only if verification reveals gaps.
+9. **B8:** verify throughout, formal pass at end.
 
-1. **Phase B1 first** — verify on-device pipeline (Fitbit + Google Fit + Omron) before doing anything else. Run §2 verification gate explicitly.
-2. **Phase B2 second** — install bridge app, confirm HA sees data including new Fitbit-derived metrics and BP.
-3. **Phase B3 third** — n8n workflows write to Postgres. Accumulate 1-2 weeks of data.
-4. **Phase B9 in parallel with B3** — BP threshold alerts and medication tracking should be live from day one of the diagnosis. Don't wait for 2 weeks of data; the alert and adherence logging are valuable immediately.
-5. **Phase B5 (queries) and B7 (baseline dashboards)** — once data exists.
-6. **Phase B10 — Hypertension dashboard** — once 2-4 weeks of BP + medication + sleep data populate.
-7. **Phase B6** (MCP wrapper) — once `biometric_daily`, `bp_readings`, `medication_log` have enough rows to be queryable.
-8. **Phase B4** (augmentations) — only if Fitbit verification reveals gaps. Otherwise skip.
-9. **Phase B8** (privacy hardening) — verify throughout, formal pass at the end.
+**Critical-path shortcut:** B1 + B2 + B3 + B9 in one weekend (~6-8 hours) gets BP alerting + med tracking live ASAP.
 
-**Critical-path shortcut:** B1 + B2 + B3 + B9 can ship together in a single weekend (~6-8 hours) to get BP alerting + med tracking live ASAP after diagnosis. Everything else accumulates after.
-
----
-
-*Last built: 2026-05-21. Companion to thecolinsourceoftruth.md, receipt-workflow-playbook.md, messaging-integration-playbook.md, nutrition-integration-playbook.md. v2.0 — Fitbit gap closure via colinist@gmail.com workaround; hypertension addendum (§B9, §B10); BP and medication data model added; medical-class S3 separation in MCP wrapper.*
+*Last built: 2026-05-21. v2.0.*

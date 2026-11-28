@@ -1,8 +1,8 @@
 # Gideon — Bill of Materials & Identifiers
 
-**Purpose:** single canonical reference for hardware identifiers, network addressing, user accounts, and physical mappings. Update as state changes. Companion to `thecolinsourceoftruth.md` (architecture) and `RESUME-2026-05-17.md` (build state).
+**Purpose:** single canonical reference for hardware identifiers, network addressing, user accounts, and physical mappings. Companion to `thecolinsourceoftruth.md` (architecture; build state in its header Status line).
 
-**Last updated:** 2026-07-19 (folded in the May 21 Phase-5/BP patch set — Omron Evolv, smart-scale deferral, colinist@gmail.com Fitbit account, Fitbit/Omron/Nutritionix vendors; **Gideon_AI OS corrected Debian 12 → Debian 13 Trixie for HX 370 hardware support**)
+**Last updated:** 2026-07-19 (Phase-5/BP patch set; Gideon_AI OS Debian 13 Trixie)
 **Update protocol:** when a value changes (IP reservation, MAC, hostname rename, drive swap, etc.), update the relevant row and bump the date.
 
 ---
@@ -11,9 +11,9 @@
 
 | Role | Hostname | Model | CPU | RAM | Storage (system) | OS | Notes |
 |---|---|---|---|---|---|---|---|
-| Always-on backbone | `gideon-ai` (display: `Gideon_AI`) | Minisforum AI X1 Pro-370 | Ryzen AI 9 HX 370 (12C/24T, Zen 5) | 64GB DDR5-5600 | 1TB NVMe (3× M.2 slots) | Debian 13 (Trixie) + LUKS *(install pending Phase 1)* | **Delivered + smoke-tested 2026-05-14.** Order MS69014. Primary build surface from Phase 1 on. **OS = Trixie (kernel 6.12) not Bookworm — HX 370 / 890M / MediaTek WiFi 7 need it (2026-07-19). Install: `PHASE1-INSTALL-RUNBOOK.md` + `gideon-phase0-setup.sh`.** |
-| On-demand GPU | `gideon-beast` (display: `Gideon_Beast`) | NUC11 Beast Canyon | i9-11900KB (8C/16T) | 64GB | Samsung 980 Pro 500GB (boot) + Kingston NV2 1TB (data/games) | Bazzite-GNOME-Nvidia *(reformat pending — currently running as `colinseum`)* | RTX 3080 10GB. At 192.168.50.70, MAC `1C:69:7A:D3:87:75`. Sunshine game-stream host. |
-| Storage | `colinas` (display: `coliNAS`) | UGREEN DXP8800 Plus | i5-1235U | 8GB DDR5 (factory) | 119.2GB internal NVMe | UGOS Pro | 8-bay, 2× 10GbE. Hostname set to lowercase `colinas` (2026-05). UGOS doesn't provision `/home` — chdir error on login is a known quirk, ignore. |
+| Always-on backbone | `gideon-ai` (display: `Gideon_AI`) | Minisforum AI X1 Pro-370 | Ryzen AI 9 HX 370 (12C/24T, Zen 5) | 64GB DDR5-5600 | 1TB NVMe (3× M.2 slots) | Debian 13 (Trixie) + LUKS *(install pending Phase 1)* | **Delivered + smoke-tested 2026-05-14.** Order MS69014. Primary build surface from Phase 1. **Trixie (kernel 6.12) not Bookworm: HX 370 / 890M / MediaTek WiFi 7 need it (2026-07-19).** Install: `PHASE1-INSTALL-RUNBOOK.md` + `gideon-phase0-setup.sh`. |
+| On-demand GPU | `gideon-beast` (display: `Gideon_Beast`) | NUC11 Beast Canyon | i9-11900KB (8C/16T) | 64GB | Samsung 980 Pro 500GB (boot) + Kingston NV2 1TB (data/games) | Bazzite-GNOME-Nvidia *(reformat pending; currently running as `colinseum`)* | RTX 3080 10GB. At 192.168.50.70, MAC `1C:69:7A:D3:87:75`. Sunshine game-stream host. |
+| Storage | `colinas` (display: `coliNAS`) | UGREEN DXP8800 Plus | i5-1235U | 8GB DDR5 (factory) | 119.2GB internal NVMe | UGOS Pro | 8-bay, 2× 10GbE. Hostname lowercase `colinas` (2026-05). UGOS doesn't provision `/home`; chdir error on login is a known quirk, ignore. |
 
 **Hostname convention:** Tailscale-friendly lowercase (`gideon-ai`, `gideon-beast`, `colinas`); cased display names (`Gideon_AI` etc.) used in docs and conversation.
 
@@ -36,7 +36,7 @@
 
 **Current array state:** 3 data + 1 parity (3+1). **Filesystem plan (locked):** mergerfs + SnapRAID 1-parity. UGOS native storage-pool wizard explicitly NOT used. Cleared for mergerfs + SnapRAID build.
 
-**Pre-Gideon library on WD external drives:** 40TB+ across 4× WD Passports. Migration plan: rsync after pool deployment (Phase 2). WD disposition post-migration TBD (shuck vs cold backup). 12TB WD Elements (sealed) is a separate future cold-spare candidate.
+**Pre-Gideon library on WD external drives:** 40TB+ across 4× WD Passports. Migration: rsync after pool deployment (Phase 2). WD disposition post-migration TBD (shuck vs cold backup). 12TB WD Elements (sealed) is a separate future cold-spare candidate.
 
 ---
 
@@ -47,7 +47,7 @@
 | Device | IP | Type | MAC | Notes |
 |---|---|---|---|---|
 | `colinas` | **192.168.50.100** | Reserved (DHCP) | `6C:1F:F7:A8:F2:29` | Reserved 2026-05-10. SSH: `ssh colinist@colinas.local` or `ssh colinist@192.168.50.100` |
-| `gideon-beast` (currently `colinseum`) | **192.168.50.70** | MAC-IP binding | `1C:69:7A:D3:87:75` | Existing binding, reused after rename. GT6 currently shows as "EliteGroup Computer Systems" — verify on next look |
+| `gideon-beast` (currently `colinseum`) | **192.168.50.70** | MAC-IP binding | `1C:69:7A:D3:87:75` | Existing binding, reused after rename. GT6 shows "EliteGroup Computer Systems"; verify. |
 | Nvidia Shield | 192.168.50.10 | DHCP | `00:04:4B:B6:EB:07` | Moonlight client for Sunshine streaming |
 | `gideon-ai` | TBD | Reserved (TBD) | TBD | Reserve when foundation install runs (Phase 1) |
 
@@ -57,7 +57,7 @@ Main subnet 192.168.50.0/24:
 
 | Hostname / Label | IP | MAC | Notes |
 |---|---|---|---|
-| (unidentified, wired) | 192.168.50.5 | `3C:6D:66:B3:37:F8` | "Others" per GT6 — verify which device this is |
+| (unidentified, wired) | 192.168.50.5 | `3C:6D:66:B3:37:F8` | "Others" per GT6; verify which device |
 | Nvidia Shield | 192.168.50.10 | `00:04:4B:B6:EB:07` | Wired |
 | Pixel-10-Pro-Fold | 192.168.50.12 | `12:2F:EA:7E:06:80` | Phone, 5GHz-1, MAC randomized (locally administered) |
 | Mac | 192.168.50.23 | `96:62:43:20:10:3A` | MAC randomized (locally administered) |
@@ -76,9 +76,9 @@ Guest/IoT subnet 192.168.101.0/24 (isolation pattern — keep IoT off the main n
 | Anker | 192.168.101.151 | `7C:E9:13:55:B0:23` | **Internet blocked** in GT6 |
 | roborock-vacuum-a144 | 192.168.101.163 | `24:9E:7D:47:1D:93` | Roborock |
 
-**Notes on locally administered MACs (Pixel, Mac, MacBookPro, iPad):** randomized per network. They won't be stable if the device toggles "Private Address" off/on or rejoins. MAC-IP binding may break on next rejoin — DHCP reservation by hostname or device fingerprint is more durable if GT6 supports it.
+**Locally administered MACs (Pixel, Mac, MacBookPro, iPad):** randomized per network; unstable if "Private Address" toggles or device rejoins, breaking MAC-IP binding. DHCP reservation by hostname/device fingerprint is more durable if GT6 supports it.
 
-**Cleanup candidate:** verify what's at 192.168.50.5 — labeled "Others" with no friendly name. Could be a forgotten device.
+**Cleanup candidate:** verify what's at 192.168.50.5 (labeled "Others", no friendly name; possibly a forgotten device).
 
 ### Network gear
 
@@ -94,9 +94,9 @@ Guest/IoT subnet 192.168.101.0/24 (isolation pattern — keep IoT off the main n
 
 | Item | Value | Notes |
 |---|---|---|
-| Domain | `thecol.in` | Registered through Google Workspace fronting GoDaddy (awkward 2-layer). Cloudflare Registrar can't take `.in`. Migration to Porkbun/Namecheap is a post-build cleanup item (Phase 8). |
+| Domain | `thecol.in` | Registered via Google Workspace fronting GoDaddy (2-layer). Cloudflare Registrar can't take `.in`. Migration to Porkbun/Namecheap is Phase 8 cleanup. |
 | DNS | Cloudflare | Primary |
-| Email identity | `colin@thecol.in` | Identity perimeter — Vaultwarden passkeys + Authy TOTP, **no hardware key** (see §5 below and source-of-truth §7.5). |
+| Email identity | `colin@thecol.in` | Identity perimeter: Vaultwarden passkeys + Authy TOTP, **no hardware key** (see §5, source-of-truth §7.5). |
 
 ---
 
@@ -104,12 +104,12 @@ Guest/IoT subnet 192.168.101.0/24 (isolation pattern — keep IoT off the main n
 
 | Machine | Username | Role | Auth | Notes |
 |---|---|---|---|---|
-| `colinas` (UGOS Pro) | `colinist` | Admin | Password + SSH (key TBD) | Default `/home` not provisioned — UGOS quirk, ignore |
-| `gideon-ai` (Debian) | TBD | Build-time + ongoing | TBD | Set during Phase 1 foundation install. Separate `claude` user (uid 1001) for the build kit per build-kit-playbook. |
+| `colinas` (UGOS Pro) | `colinist` | Admin | Password + SSH (key TBD) | Default `/home` not provisioned (UGOS quirk), ignore |
+| `gideon-ai` (Debian) | TBD | Build-time + ongoing | TBD | Set during Phase 1 install. Separate `claude` user (uid 1001) for build kit per build-kit-playbook. |
 | `gideon-beast` (Bazzite) | TBD | Steam + workloads | TBD | Set during Bazzite install |
-| — (cloud account) | `colinist@gmail.com` | Personal Google — **Fitbit pairing only** (Workspace identity can't use Fitbit) | Authy TOTP | Single-purpose. No email use, no SSO. Recovery email = `colin@thecol.in`. Per biometrics playbook §2 / §B8.9. Audit quarterly per §7.11. |
+| — (cloud account) | `colinist@gmail.com` | Personal Google, **Fitbit pairing only** (Workspace identity can't use Fitbit) | Authy TOTP | Single-purpose: no email use, no SSO. Recovery email = `colin@thecol.in`. Biometrics playbook §2 / §B8.9. Audit quarterly per §7.11. |
 
-Naming pattern: colin-prefixed namespace (`colin@thecol.in` email, `coliNAS`/`colinas` storage, `colinist` UGOS user, `colinseum` = Beast's pre-reformat name). `Gideon_*` for the homelab compute machines specifically. Note the two distinct `colinist` identities: the UGOS admin user and the single-purpose `colinist@gmail.com` Google account for Fitbit — same string, unrelated accounts.
+Naming: colin-prefixed namespace (`colin@thecol.in`, `coliNAS`/`colinas`, `colinist` UGOS user, `colinseum` = Beast's pre-reformat name); `Gideon_*` for homelab compute machines. Two distinct `colinist` identities: UGOS admin user and the single-purpose `colinist@gmail.com` Google account for Fitbit; same string, unrelated.
 
 ---
 
@@ -118,8 +118,8 @@ Naming pattern: colin-prefixed namespace (`colin@thecol.in` email, `coliNAS`/`co
 | Item | Model | Role | Notes |
 |---|---|---|---|
 | UPS | APC Back-UPS Pro BR1500MS2 | Coordinated shutdown via apcupsd | 1500VA / 900W pure sine. USB to Gideon_AI. |
-| **BP monitor** | **Omron Evolv** *(exact model + firmware TBD at first pairing)* | **Blood pressure capture → Omron Connect → Google Fit → Health Connect → Gideon_AI** | **Bluetooth pair to Pixel Fold. Phase 5. Data flows per biometrics playbook §B1.3 / §B9. S3 medical data — §7.3 governance.** |
-| **Smart scale** | **Deferred — manual entry for now** | **Body composition (weight + body fat)** | **Phase 5. Manual weight entry via Health Connect until decision revisited. Candidates: Withings Body+, Renpho Elis, Eufy P3.** |
+| **BP monitor** | **Omron Evolv** *(exact model + firmware TBD at first pairing)* | **Blood pressure capture → Omron Connect → Google Fit → Health Connect → Gideon_AI** | **Bluetooth pair to Pixel Fold. Phase 5. Flow per biometrics playbook §B1.3 / §B9. S3 medical data, §7.3 governance.** |
+| **Smart scale** | **Deferred — manual entry for now** | **Body composition (weight + body fat)** | **Phase 5. Manual weight entry via Health Connect until revisited. Candidates: Withings Body+, Renpho Elis, Eufy P3.** |
 | 3D printer | Bambu Lab *(model TBD — X1C / P1S / A1?)* | LAN-only / developer mode | ha-bambulab + bambu-mcp + Bambu Studio (Flatpak). Phase 7. |
 
 ### Smart home devices (existing)
@@ -128,12 +128,12 @@ Naming pattern: colin-prefixed namespace (`colin@thecol.in` email, `coliNAS`/`co
 |---|---|---|---|---|---|
 | Ring | *TBD model + count* | Required (Amazon, no local API) | HA via cloud API; data NOT persisted in Gideon | 7 | §7.12 accepted cloud exception; ntopng monitors egress |
 | Ecobee | *TBD model* | Cloud-pairing required; mostly local after | Official HA integration | 7 | §7.12 accepted cloud exception; cleaner local control than Ring |
-| Pixel Watch | *TBD model (1 / 2 / 3?)* | **Fitbit (under colinist@gmail.com) + Google Fit (under colin@thecol.in)** | Phase 5 biometrics pipeline | 5 | **S2/S3 data per §7.1. Fitbit workaround per biometrics playbook §2.** Also bridges ntfy approvals over Wear OS (watch = tap-only, no S3 grants — §6.1). |
+| Pixel Watch | *TBD model (1 / 2 / 3?)* | **Fitbit (under colinist@gmail.com) + Google Fit (under colin@thecol.in)** | Phase 5 biometrics pipeline | 5 | **S2/S3 data per §7.1. Fitbit workaround: biometrics playbook §2.** Also bridges ntfy approvals over Wear OS (tap-only, no S3 grants, §6.1). |
 | Bambu printer | *TBD (see above row)* | LAN mode keeps local | ha-bambulab + bambu-mcp + Bambu Studio | 7 | Local mode locked |
 
 **Still needed from Colin to complete this table:** Ring model(s) + count (doorbell only? indoor? outdoor? how many?), Ecobee model (Premium / Smart / regular?), Pixel Watch generation, Bambu printer model, **Omron Evolv model + firmware (captured at first pairing)**.
 
-**FIDO2 hardware key: NONE — locked May 2026 per source-of-truth §15.** Identity perimeter uses Vaultwarden passkeys (for sites that support them) + Authy TOTP (for sites that don't) + email magic link as tertiary + Shamir 2-of-3 paper recovery bundle. Vaultwarden master is the single weakest link and is hardened accordingly (diceware passphrase, argon2id memory=512MB, never typed on the work laptop).
+**FIDO2 hardware key: NONE — locked May 2026.** Identity perimeter: Vaultwarden passkeys + Authy TOTP + email magic link + Shamir 2-of-3 paper recovery. See `thecolinsourceoftruth.md` §7.5 (identity perimeter) and §15.
 
 ---
 
@@ -186,4 +186,4 @@ Currently empty — services not yet deployed. Populate per service after deploy
 
 ---
 
-*Living document. Update inline as identifiers solidify. Companion to `thecolinsourceoftruth.md` (architecture) and `RESUME-2026-05-17.md` (build state).*
+*Living document. Update inline as identifiers solidify. Companion to `thecolinsourceoftruth.md` (architecture + build state).*
