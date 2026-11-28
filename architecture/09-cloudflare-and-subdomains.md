@@ -7,7 +7,7 @@
 |Function|What it does|
 |---|---|
 |DNS|authoritative `thecol.in` zone (already configured)|
-|Cloudflare Tunnel|Outbound-only egress from Gideon_AI; no inbound ports on GT6 (except 32400 for Plex)|
+|Cloudflare Tunnel|Outbound-only egress from colinade; no inbound ports on GT6 (except 32400 for Plex)|
 |Cloudflare Access (Zero Trust free tier)|SSO + TOTP/FIDO2 gate in front of every `*.thecol.in` service for work laptop|
 |Cloudflare Workers|Hosts MCP gateway + ~40+ custom MCP wrappers (Tier 2 Workers inventory) + scope-grant helper|
 |Cloudflare Workers Bouncer (Crowdsec)|IP reputation drops at edge before Access OAuth|

@@ -4,7 +4,7 @@ Pipeline: every receipt from email or Adobe Document Cloud -> Postgres (structur
 
 **Note:** "Phase A-G" in this file are internal stages of this playbook; "Phase 1-8" always means the `architecture/` Phase model.
 
-**Status:** Spec ready. Builds in Phase 4 (Personal finance, SoT Phase model) — depends on Paperless-ngx, n8n, and the AI brain being live.
+**Status:** Spec ready. Builds in Phase 4 (Personal finance, SoT Phase model) — depends on Paperless-ngx and n8n (colinade) and Gideon_AI (M5 Max) inference being live. LiteLLM (colinade) routes to Gideon_AI; S3 fails closed if Gideon_AI is unreachable (queue or error, never cloud). Details: `architecture/03b-gideon-ai-stack.md` §3b.
 
 ## Table of contents
 
@@ -28,13 +28,13 @@ Pipeline: every receipt from email or Adobe Document Cloud -> Postgres (structur
      - Bank/card alerts (BoA, Amex x2, Chase) -> transactions table
    Scanned/photographed receipts: Pixel 10 Fold camera -> Seafile auto-upload ->
      /Paperless-Inbox/ -> Paperless OCR -> n8n watches docs tagged 'receipt' ->
-     local Qwen3-14B (LiteLLM qwen3-14b-q4) extracts structured JSON from OCR text -> receipts table (paperless_doc_id linked)
+     local Qwen 3.8 Flash (LiteLLM `qwen-3.8-flash`, served by Gideon_AI) extracts structured JSON from OCR text -> receipts table (paperless_doc_id linked)
    Matching engine (n8n, nightly + on-demand): for each unmatched transaction:
      1. Exact: amount + date + merchant_clean
      2. Fuzzy: amount + +/-2d + merchant_trgm > 0.7
      3. Window: amount + +/-3d (low confidence)
      4. Tip pattern (dining, 0.10<tip_pct<0.30, conf 0.80)
-     5. LLM tiebreaker: local Qwen3-14B picks among candidates
+     5. LLM tiebreaker: local Qwen 3.8 Flash picks among candidates
      -> transaction_receipts (with match_confidence) -> ntfy on new matches; weekly orphan digest
    Outputs: Metabase (self-hosted dashboards) / CSV-XLSX (n8n webhook)
      -> MCP wrapper (Cloudflare Worker) -> ai.thecol.in / Claude Desktop
@@ -43,8 +43,8 @@ Pipeline: every receipt from email or Adobe Document Cloud -> Postgres (structur
    "How much did I spend on Uber Eats in Q3?"
 ```
 
-- **New:** Postgres 16 (Docker, Gideon_AI); Metabase (Docker, optional, recommended); ~10 n8n flows; Paperless tags + correspondents; MCP wrapper `mcp-receipts.thecol.in`.
-- **Reused:** n8n, Paperless-ngx, LiteLLM (local Qwen3-14B lane only for receipt content; no Anthropic path), ntfy, Cloudflare Workers, Obsidian (parser docs), Restic, Seafile (phone camera upload).
+- **New:** Postgres 16 (Docker, colinade); Metabase (Docker, optional, recommended); ~10 n8n flows; Paperless tags + correspondents; MCP wrapper `mcp-receipts.thecol.in`.
+- **Reused:** n8n, Paperless-ngx, LiteLLM (local Qwen 3.8 Flash lane only for receipt content; no Anthropic path), ntfy, Cloudflare Workers, Obsidian (parser docs), Restic, Seafile (phone camera upload).
 - **Not used:** SimpleFIN/Plaid/MX/any aggregator (bank data = email alerts only); no new SaaS; no stored bank credentials.
 
 ## 2. Data model
@@ -312,11 +312,11 @@ Create up front for n8n. Correspondents: one per vendor (`Uber`, `Amazon`, `Door
 
 Adobe has no useful API; Acrobat desktop sync is the bulk path.
 
-1. Install Adobe Acrobat (desktop) on Gideon_AI XFCE session OR your Mac; sign in.
+1. Install Adobe Acrobat (desktop) on a colinade XFCE desktop session OR your Mac; sign in.
 2. Settings -> Files -> enable "Sync Document Cloud files to this computer".
 3. Wait for full sync. Default location: `~/Documents/Adobe/Document Cloud/`.
 4. Verify file count in Adobe web UI matches local folder.
-5. From Gideon_AI (or rsync from Mac -> Gideon_AI):
+5. From colinade (or rsync from Mac -> colinade):
    ```bash
    rsync -avh --progress \
      ~/Documents/Adobe/Document\ Cloud/ \
@@ -340,7 +340,7 @@ Then hand-tag ~50 representative receipts (vendor + trip) in the UI; classifier 
 ```python
 # scripts/adobe_backfill.py
 # Iterates Paperless docs tagged 'receipt' with no Postgres row,
-# sends each PDF text to local Qwen3-14B (via LiteLLM) for structured extraction,
+# sends each PDF text to local Qwen 3.8 Flash (via LiteLLM) for structured extraction,
 # inserts into receipts table.
 # Cost estimate: $0 (local LLM).
 ```
@@ -577,7 +577,7 @@ Parsers (n8n Code nodes) versioned in Forgejo (git.thecol.in) at `homelab/n8n-pa
 
 ### C.5 LLM fallback parser
 
-- Unknown senders / low confidence: n8n HTTP Request to LiteLLM, model `qwen3-14b-q4` (local); strict JSON (vendor, vendor_category enum, transaction_date ISO, amount, currency, description<=100 chars, metadata, confidence 0-1; `{"not_a_receipt": true}` if not a receipt).
+- Unknown senders / low confidence: n8n HTTP Request to LiteLLM, model `qwen-3.8-flash` (local, Gideon_AI); strict JSON (vendor, vendor_category enum, transaction_date ISO, amount, currency, description<=100 chars, metadata, confidence 0-1; `{"not_a_receipt": true}` if not a receipt).
 - `parser_version="qwen-fallback-v1"`; cap `parser_confidence` at 0.85 (regex wins ties).
 - Cost: $0 (local LLM).
 
@@ -603,7 +603,7 @@ services:
     volumes:
       - /opt/homelab/data/postgres-receipts:/var/lib/postgresql/data
     ports:
-      - "127.0.0.1:5432:5432"  # localhost only; remote access via SSH tunnel over Tailscale (ssh -L 5432:localhost:5432 gideon-ai)
+      - "127.0.0.1:5432:5432"  # localhost only; remote access via SSH tunnel over Tailscale (ssh -L 5432:localhost:5432 colinade)
     secrets:
       - postgres_pw
     healthcheck:
@@ -611,7 +611,7 @@ services:
       interval: 10s
 ```
 
-Data on Gideon_AI local NVMe, NOT NFS (same rule as Plex/Sonarr DBs). Restic: nightly `pg_dump receipts | restic backup --stdin`.
+Data on colinade local NVMe, NOT NFS (same rule as Plex/Sonarr DBs). Restic: nightly `pg_dump receipts | restic backup --stdin`.
 
 ### D.2 Metabase deployment (recommended default)
 
@@ -708,7 +708,7 @@ export default {
 };
 ```
 
-Tailnet + personal-device-via-CF auto-grant `receipts:read`; work laptop default-denies (upgrade via `scope-grant.thecol.in` from Tailnet device). `x-data-class: S3` pins receipt conversations to local Qwen3-14B; never to Anthropic. Routing hook: messaging M7.4.1.
+Tailnet + personal-device-via-CF auto-grant `receipts:read`; work laptop default-denies (upgrade via `scope-grant.thecol.in` from Tailnet device). `x-data-class: S3` pins receipt conversations to local Qwen 3.8 Flash; never to Anthropic. Routing hook: messaging M7.4.1.
 
 ### E.1 MCP tools to expose
 
@@ -765,7 +765,7 @@ Policy: `architecture/07-data-governance-privacy.md` §7. Receipt-specific:
 - Postgres localhost-only; Paperless base-scope UI (receipt-tagged docs are S3).
 - LUKS at rest; Restic client-side encryption.
 - Google Sheets sync excludes memos/notes/location; AnythingLLM RAG excludes `email_raw_cache`.
-- `x-data-class: S3` pins to local Qwen; receipts never reach Anthropic.
+- `x-data-class: S3` pins to local Qwen 3.8 Flash on Gideon_AI; receipts never reach Anthropic.
 - Right-to-delete by date range or vendor + `restic forget --keep-last 1 --prune`.
 
 ## 9. Phase G — Bank + credit card integration (email-only)
@@ -825,7 +825,7 @@ n8n Code node matches `merchant_raw` against `merchant_rules` (by priority; rege
 
 ### G.6 Scanned receipt flow (Pixel camera -> matching layer)
 
-Photo/doc-scan -> Seafile auto-sync album to `/Paperless-Inbox/` -> Paperless OCR + `receipt` tag -> n8n watches `receipt` docs lacking a receipts row -> local Qwen3-14B extract (vendor, vendor_category, date, amount incl tax/tip, subtotal/tax/tip, items, payment_method_last4, confidence; `{"unparseable": true}` if garbled) -> INSERT with `paperless_doc_id` + `parser_version:'paperless-qwen-v1'` -> trigger matcher. `payment_method_last4` gives the matcher a direct join to `accounts.last4`. Cost ~$0.0005/receipt.
+Photo/doc-scan -> Seafile auto-sync album to `/Paperless-Inbox/` -> Paperless OCR + `receipt` tag -> n8n watches `receipt` docs lacking a receipts row -> local Qwen 3.8 Flash extract (vendor, vendor_category, date, amount incl tax/tip, subtotal/tax/tip, items, payment_method_last4, confidence; `{"unparseable": true}` if garbled) -> INSERT with `paperless_doc_id` + `parser_version:'paperless-qwen-v1'` -> trigger matcher. `payment_method_last4` gives the matcher a direct join to `accounts.last4`. Cost ~$0.0005/receipt.
 
 ### G.7 The matching engine
 
@@ -835,13 +835,13 @@ Nightly cron + on-demand. Per unmatched transaction T:
 2. Tight fuzzy (amount + +/-2d + trgm>0.7): conf 0.85.
 3. Amount+date window +/-3d: conf 0.6, needs_review.
 4. Tip pattern for dining (0.10<tip_pct<0.30): conf 0.80, record implied_tip.
-5. LLM tiebreaker (local Qwen3-14B picks among remaining candidates).
+5. LLM tiebreaker (local Qwen 3.8 Flash picks among remaining candidates).
 
 No match -> retry next run. n8n Execute-SQL nodes; first match short-circuits; log every attempt. Notifications: auto-match silent; low-confidence -> Tier 3; txn unmatched >7d and >$50 -> Tier 2; receipt unmatched >14d -> Tier 3.
 
 ### G.8 Work card isolation
 
-`is_work=TRUE` on Amex Work: default queries exclude work (`include_work: false`); Sheets sync excludes work (hard-coded); separate Metabase work/personal dashboards; backups partitioned (separate key or excluded). Workflows: quarterly expense report (local Qwen3-14B formats XLSX to Concur/Expensify template); nudge if work charge lacks receipt after 5 days.
+`is_work=TRUE` on Amex Work: default queries exclude work (`include_work: false`); Sheets sync excludes work (hard-coded); separate Metabase work/personal dashboards; backups partitioned (separate key or excluded). Workflows: quarterly expense report (local Qwen 3.8 Flash formats XLSX to Concur/Expensify template); nudge if work charge lacks receipt after 5 days.
 
 ### G.9 The backfill question (one-time, optional)
 
@@ -875,7 +875,7 @@ G.0-G.1 bank alerts 30 min; G.2 labels/filters 30 min; G.3 n8n scaffolding 1h; G
 
 ## 10. Honest assessment: what works, what's fragile
 
-**Works:** Gmail capture for major vendors (12-24mo stable regex); bank alerts (very stable, esp Amex); scanned OCR + local Qwen3-14B (>90% legible); clean-case matching (~70-80% exact); Postgres + Metabase; Paperless classifier (90%+ after training); MCP; CSV/XLSX export.
+**Works:** Gmail capture for major vendors (12-24mo stable regex); bank alerts (very stable, esp Amex); scanned OCR + local Qwen 3.8 Flash (>90% legible); clean-case matching (~70-80% exact); Postgres + Metabase; Paperless classifier (90%+ after training); MCP; CSV/XLSX export.
 
 **Fragile:** LLM fallback invents fields (0.85 cap; always needs-review first); Adobe migration (manual, once); Uber/Venmo refresh (manual /6mo); OAuth weekly expiry; vendor template changes (~quarterly, 30 min); Venmo P2P categorization (evening of bulk-tagging + ongoing); restaurant tip settlement (tip-pattern handles most); merchant normalization (rules table never done); disabled bank alerts = silent gap (Uptime Kuma probe catches within 2 days).
 
@@ -887,7 +887,7 @@ A Adobe 1 evening + bg sync; B Uber+Venmo 4h + waiting + Venmo recategorization 
 
 ### Estimated ongoing cost
 
-LLM steps $0 (local Qwen3-14B); Postgres+Metabase $0; storage <2GB/yr; Gmail OAuth, bank alerts free; Adobe canceled saves ~$15/mo. Net: pays for itself month one.
+LLM steps $0 (local Qwen 3.8 Flash); Postgres+Metabase $0; storage <2GB/yr; Gmail OAuth, bank alerts free; Adobe canceled saves ~$15/mo. Net: pays for itself month one.
 
 ## Deployment order
 

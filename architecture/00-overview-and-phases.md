@@ -1,21 +1,23 @@
 # Gideon architecture — overview, status and phase model
 
 **Project:** Gideon (homelab/AI system at thecol.in)
-**Last updated:** July 19, 2026 (Phase-5/BP patch set merged; Gideon_AI OS -> Debian 13 Trixie; Phase-1 runbook + phase-0 script added)
-**Status:** Hardware procurement complete. Gideon_AI delivered + smoke-tested May 14. coliNAS burn-in complete (extended SMART + badblocks clean, all four Exos X20, defect counters zero). Gideon_Beast on hand (`colinseum`, pre-Bazzite reformat). No services deployed — Phase 1 not started. Next action: Phase 1 (pre-Phase-1 order in `architecture/13-pre-deployment-tasks.md` §13). Docs reconciled through 2026-07-19 (May 4, May 14, May 21 patch sets merged).
+**Last updated:** November 28, 2026 (owner decisions 2026-11-28: Minisforum renamed colinade; Gideon_AI = BOSGAME M5 Max AI brain; Beast AI duties retired; Mac mini software factory planned)
+**Status:** Phase 1 IN PROGRESS (start date unknown). Done on colinade (delivered and smoke-tested May 14): Debian 13 Trixie + LUKS installed; `gideon-phase0-setup.sh` run; Tailscale joined; key-only SSH working; build kit installed (`install-claude-build-kit.sh`). Pending: rename host `gideon-ai` -> `colinade` (OS hostname + Tailscale machine name) before the M5 Max joins as `gideon-ai`. UNVERIFIED (owner unsure; audit and confirm before Phase 1 closes): Phase-1 vendor signups and identity ceremony (Authy, Vaultwarden master diceware, recovery codes, Shamir 2-of-3 split, registrar lock/DNSSEC, Advanced Protection). Gideon_AI (BOSGAME M5 Max, `architecture/03b-gideon-ai-stack.md` §3b) pre-ordered, not shipped (ship date TBD; install runbook and OS not yet decided). coliNAS burn-in complete (extended SMART + badblocks clean, all four Exos X20, defect counters zero). Gideon_Beast on hand (`colinseum`, pre-Bazzite reformat). Mac mini (software factory, `architecture/03c-software-factory.md` §3c): planned purchase. Next action: finish Phase 1 (pre-Phase-1 order in `architecture/13-pre-deployment-tasks.md` §13).
 
 **Priority stack:** (1) privacy/security first; (2) Plex + AI brain (Phase 2) = success criteria Colin judges Gideon on; (3) anything serving neither -> defer. Phase 5 jumps ahead of 6/7 on clinical (BP) grounds.
 **Resuming after a gap:** re-read Status + Phase model + `architecture/12-build-execution.md` §12 + `architecture/13-pre-deployment-tasks.md` §13; confirm scope unchanged (Anthropic/Cowork/Claude Code updates, vendor pricing, AT&T). Vendor-signup batch + identity ceremony are pre-hardware; fit in any two weekend slots.
 This doc supersedes all prior summaries and artifacts. Most recent locked decision wins.
 
-**Doc set:** `reference/bom.md` (identifiers) · `reference/external-docs.md` (doc URLs) · `build/phase1-install-runbook.md` + `gideon-phase0-setup.sh` (Gideon_AI install) · `build/orchestration.md` · `build/build-kit.md` (+ `install-claude-build-kit.sh`, `revoke-claude-sudo.sh`) · `build/claude-code-permissions.md` · `pipelines/receipts.md` · `pipelines/messaging.md` · `pipelines/biometrics.md` (v2.0) · `pipelines/nutrition.md` (v1.0)
+**Doc set:** `reference/bom.md` (identifiers) · `reference/external-docs.md` (doc URLs) · `architecture/03-colinade-stack.md` §3 (colinade services) · `architecture/03b-gideon-ai-stack.md` §3b (Gideon_AI AI brain) · `architecture/03c-software-factory.md` §3c (Mac mini software factory) · `build/phase1-install-runbook.md` + `gideon-phase0-setup.sh` (colinade install) · `build/orchestration.md` · `build/build-kit.md` (+ `install-claude-build-kit.sh`, `revoke-claude-sudo.sh`) · `build/claude-code-permissions.md` · `pipelines/receipts.md` · `pipelines/messaging.md` · `pipelines/biometrics.md` (v2.0) · `pipelines/nutrition.md` (v1.0)
 
 **Naming (locked May 2026):**
 - Gideon — umbrella project
-- Gideon_AI — Minisforum AI X1 Pro-370, always-on backbone
-- Gideon_Beast — NUC11 Beast Canyon, on-demand GPU + Steam
+- Gideon_AI — BOSGAME M5 Max (Ryzen AI Max+ PRO 495, 192 GB unified memory), AI brain: all model inference (owner decision 2026-11-28; pre-ordered)
+- colinade — Minisforum AI X1 Pro-370, always-on services backbone (formerly called Gideon_AI)
+- Gideon_Beast — NUC11 Beast Canyon, gaming/streaming (Bazzite, Steam, Sunshine) + Tdarr node; no AI duties
+- Mac mini (name TBD) — M4 software factory, planned purchase
 - coliNAS — UGREEN DXP8800 Plus, storage
-- Tailscale hostnames (lowercase, dashes): `gideon-ai`, `gideon-beast`, `colinas`
+- Tailscale hostnames (lowercase, dashes): `gideon-ai` (M5 Max), `colinade`, `gideon-beast`, `colinas`, Mac mini TBD
 
 
 
@@ -30,14 +32,15 @@ This doc supersedes all prior summaries and artifacts. Most recent locked decisi
 - Output to user: invisible foundation, no user-facing apps; perimeter exists, nothing runs behind it yet.
 
 ### Phase 2 — AI brain + Plex/*arr + dependencies
-- Components: Ollama + Qwen3-14B + Open WebUI at `ai.thecol.in` (CF Access gated); LiteLLM (basic routing, structured for Phase 3 S3 rules); SearXNG (`architecture/03-gideon-ai-stack.md` §3) + Open WebUI web search + mcp-searxng; Obsidian LiveSync (CouchDB) + mcp-obsidian; Plex + Sonarr/Radarr/Prowlarr/Bazarr/Lidarr + Radarr-4K (TRaSH profiles via Notifiarr; no Recyclarr); qBittorrent + SABnzbd routed via Proton VPN at GT6 VPN Fusion (no gluetun); indexers Newshosting/NZBgeek/DrunkenSlug; Overseerr + Tautulli (UI only) + Tdarr (server on Gideon_AI; nodes on Gideon_Beast + Gideon_AI) + Posterizarr (after Kometa stable); 40TB media migration from WD Passports (rsync); Plex Resilience (`architecture/06-cross-machine-systems.md` §6.2); mcp-plex (Plex only), mcp-arr (Sonarr/Radarr/Lidarr/Prowlarr), mcp-{bazarr,overseerr,qbittorrent,sabnzbd}; Obsidian notes convention (gideon/sessions/, incidents/, decisions/, runbooks/, journal/).
-- Success: Plex serves roommate; *arr auto-downloads; Overseerr request -> *arr; "Hey Gideon, what's downloading?" answered by local LLM; AI reads/writes Obsidian; killed container auto-recovers (manufactured failure).
+- Placement: models and inference (Qwen 3.8 Flash, VLM, Whisper-large-v3, bge-m3) on Gideon_AI (`architecture/03b-gideon-ai-stack.md` §3b); LiteLLM, Open WebUI, mcp-* and all other services on colinade; LiteLLM routes to Gideon_AI over LAN/tailnet. Interim if Phase 2 starts before the M5 Max arrives: colinade may run Ollama + Qwen3-14B as a stopgap (open question, `architecture/15-open-questions.md` §15).
+- Components: Ollama/Qwen 3.8 Flash (Gideon_AI) + Open WebUI (colinade) at `ai.thecol.in` (CF Access gated); LiteLLM (basic routing, structured for Phase 3 S3 rules); SearXNG (`architecture/03-colinade-stack.md` §3) + Open WebUI web search + mcp-searxng; Obsidian LiveSync (CouchDB) + mcp-obsidian; Plex + Sonarr/Radarr/Prowlarr/Bazarr/Lidarr + Radarr-4K (TRaSH profiles via Notifiarr; no Recyclarr); qBittorrent + SABnzbd routed via Proton VPN at GT6 VPN Fusion (no gluetun); indexers Newshosting/NZBgeek/DrunkenSlug; Overseerr + Tautulli (UI only) + Tdarr (server on colinade; nodes on Gideon_Beast + colinade) + Posterizarr (after Kometa stable); 40TB media migration from WD Passports (rsync); Plex Resilience (`architecture/06-cross-machine-systems.md` §6.2); mcp-plex (Plex only), mcp-arr (Sonarr/Radarr/Lidarr/Prowlarr), mcp-{bazarr,overseerr,qbittorrent,sabnzbd}; Obsidian notes convention (gideon/sessions/, incidents/, decisions/, runbooks/, journal/).
+- Success: Plex serves roommate; *arr auto-downloads; Overseerr request -> *arr; "Hey Gideon, what's downloading?" answered by local Qwen 3.8 Flash on Gideon_AI; AI reads/writes Obsidian; killed container auto-recovers (manufactured failure).
 - Time 25-35h.
 - Output to user: working media server + AI brain. **First "judge Gideon" milestone.**
 
 ### Phase 3 — Sensitive-data infrastructure
 - Components: memory subsystem (`architecture/06-cross-machine-systems.md` §6.3) — mem0 + nightly vault promotion to gideon-vault + colin-vault, content classifier filtering S3; LiteLLM full domain-aware routing per `architecture/07-data-governance-privacy.md` §7.2; S3 egress per-call auth (`architecture/07-data-governance-privacy.md` §7.10, Cloudflare Worker grant flow); quarterly check-in (`architecture/07-data-governance-privacy.md` §7.11) — `personal_data_capabilities` table + n8n cron + 7-day warning + auto-disable; mcp-memory.
-- Success: S3 routes only to local Qwen (verified); per-call grant works end-to-end via phone tap; 90-day check-in simulation auto-disables; classifier filters S3; AI recalls from gideon-vault.
+- Success: S3 routes only to local Qwen 3.8 Flash on Gideon_AI (verified; fails closed if Gideon_AI is unreachable); per-call grant works end-to-end via phone tap; 90-day check-in simulation auto-disables; classifier filters S3; AI recalls from gideon-vault.
 - Time 20-25h.
 - Output to user: secure plumbing only, no user-facing apps; prerequisite for Phase 4-7 sensitive data.
 
@@ -54,14 +57,14 @@ This doc supersedes all prior summaries and artifacts. Most recent locked decisi
   - Omron Evolv BP monitor -> Omron Connect -> Fit -> HC -> `bp_readings` (S3).
   - Medication: HA `input_boolean.bp_med_*` + n8n -> `medication_log` (S3), `pipelines/biometrics.md` §B9; BP threshold alerts HA -> ntfy `gideon-alerts`, `pipelines/biometrics.md` §B9.1.
   - mcp-biometrics extended with `bp_query`, `medication_query`, `hypertension_correlation`, `food_*`; hypertension dashboard (Metabase), `pipelines/biometrics.md` §B10.
-  - Food/nutrition per `pipelines/nutrition.md`: four input paths (Mealie cook-time, barcode/label OCR, receipt-extension, photo + VLM clarify) -> `food_log` (S2); OpenFoodFacts + USDA FoodData Central self-hosted mirrors on coliNAS; nightly rollup -> `biometric_daily.sodium_total`/`calories_consumed`/etc.; cross-domain joins to receipts/sleep/BP/medication.
+  - Food/nutrition per `pipelines/nutrition.md`: four input paths (Mealie cook-time, barcode/label OCR, receipt-extension, photo + VLM clarify on Gideon_AI) -> `food_log` (S2); OpenFoodFacts + USDA FoodData Central self-hosted mirrors on coliNAS; nightly rollup -> `biometric_daily.sodium_total`/`calories_consumed`/etc.; cross-domain joins to receipts/sleep/BP/medication.
   - Smart-scale deferred — manual weight entry.
 - Success: RHR/HRV/sleep score/activity flow nightly (Fitbit gap closed via colinist workaround, biometrics `architecture/02-network.md` §2); BP auto-ingested from Omron with configurable-threshold ntfy; medication adherence in hypertension dashboard; food logged via at least Mealie + barcode, sodium rolling up to `biometric_daily`; trend queries via mcp-biometrics with phone-tap auth per `architecture/07-data-governance-privacy.md` §7.10; "BP vs prior-night sleep vs prior-day sodium vs same-day med adherence" returns a usable chart.
 - Time 29-38h (biometrics baseline ~10-14h, hypertension addendum +4-5h, BP/medication data model +1h, nutrition +14-18h).
 - Output to user: clinical-grade tracking for an actual diagnosed condition. **Third "judge Gideon" milestone.**
 
 ### Phase 6 — Messaging & contacts
-- Components: messaging per `pipelines/messaging.md` (Synapse + mautrix WhatsApp and Google Messages SMS/RCS bridges, Whisper voice-note transcription; iMessage out of scope); contacts table (homelab CRM, replaces Monica); mcp-messages + mcp-contacts; CardDAV via Radicale.
+- Components: messaging per `pipelines/messaging.md` (Synapse + mautrix WhatsApp and Google Messages SMS/RCS bridges, Whisper-large-v3 voice-note transcription on Gideon_AI; iMessage out of scope); contacts table (homelab CRM, replaces Monica); mcp-messages + mcp-contacts; CardDAV via Radicale.
 - Success: message history searchable; contacts canonical; "When did I last talk to X about Y?" answered. Time 10-15h.
 - Output to user: communication memory integrated.
 
@@ -71,7 +74,7 @@ This doc supersedes all prior summaries and artifacts. Most recent locked decisi
 - Output to user: full smart home + printer + watch history.
 
 ### Phase 8 — Advanced polish (optional)
-- 4K curation workflow (if needed), picture-to-3D (Tripo3D wrapper + `architecture/05-gideon-beast-stack.md` §5.7.10 interlock), Pulsarr/Subgen, AI music curation (`architecture/03-gideon-ai-stack.md` §3), registrar migration to Porkbun/Namecheap, performance tuning, anything uncovered. *Likely never built.* Time 5-10h or skipped.
+- 4K curation workflow (if needed), picture-to-3D (Tripo3D wrapper), Pulsarr/Subgen, AI music curation (`architecture/03-colinade-stack.md` §3), registrar migration to Porkbun/Namecheap, performance tuning, anything uncovered. *Likely never built.* Time 5-10h or skipped.
 
 ### Cumulative estimate
 | Phase | Hours | Cumulative | Judge milestone? |

@@ -6,14 +6,14 @@
 
 - **Hardware:** i5-1235U (10C/12T), 8GB DDR5 stock, 128GB internal SSD (OS), 8 SATA bays + 2 M.2 NVMe, dual 10GbE, dual TBT4. IDs/serials/slots: `reference/bom.md` §2.
 - **Drives at launch:** 4× Seagate Exos X20 20TB Manufacturer Recertified; 60TB usable, 1-parity SnapRAID (4 bays empty).
-- **Role:** storage backbone; NFS source for Gideon_AI + Gideon_Beast; light Docker only.
+- **Role:** storage backbone; NFS source for colinade + Gideon_Beast; light Docker only.
 
 ### Operating system
 
 - UGOS Pro (Debian-based). Stay on UGOS; TrueNAS Scale only if UGOS proves limiting (preserves drives, reformat boot SSD only).
 - Auto Power On after AC restore: enabled (default off; Control Panel → System → Power).
-- SSH key auth, root login disabled. Address 192.168.50.100 via GT6 DHCP reservation (BOM `architecture/03-gideon-ai-stack.md` §3); one 10GbE port in use linking at 2.5GbE through the MS305; second port unused. Tailscale (UGOS app store or Docker fallback). TRIM weekly via `fstrim.timer`.
-- Used: file manager, SSH, Docker. Disabled: UGOS BitTorrent (qBit on Gideon_AI), UGOS photo app (Immich on Gideon_AI if deployed).
+- SSH key auth, root login disabled. Address 192.168.50.100 via GT6 DHCP reservation (BOM `reference/bom.md` §3, IP plan); one 10GbE port in use linking at 2.5GbE through the MS305; second port unused. Tailscale (UGOS app store or Docker fallback). TRIM weekly via `fstrim.timer`.
+- Used: file manager, SSH, Docker. Disabled: UGOS BitTorrent (qBit on colinade), UGOS photo app (Immich on colinade if deployed).
 
 ### Pre-deployment burn-in (mandatory before trusting drives)
 
@@ -65,13 +65,13 @@
 
 ### Disk health monitoring
 
-- `smartctl` on UGOS -> Scrutiny agent -> Scrutiny server on Gideon_AI.
+- `smartctl` on UGOS -> Scrutiny agent -> Scrutiny server on colinade.
 - SMART short test nightly per drive (5 min); long monthly per drive (~24h, array idle).
 - Tier 1 alerts: reallocated sectors, pending sectors, uncorrectable errors, temperature >50°C, current pending sector count change.
 
 ### NFS exports
 
-- `/mnt/storage/media` -> Gideon_AI + Gideon_Beast (same mount paths). `/mnt/storage/downloads`, `/mnt/storage/backups` -> Gideon_AI only. `/mnt/storage/seafile-data` -> Gideon_AI only (Seafile container reads it). `/mnt/storage/nutrition` (read-only) -> Gideon_AI only (OpenFoodFacts/USDA mirrors, `architecture/06-cross-machine-systems.md` §6.6).
+- `/mnt/storage/media` -> colinade + Gideon_Beast (same mount paths). `/mnt/storage/downloads`, `/mnt/storage/backups` -> colinade only. `/mnt/storage/seafile-data` -> colinade only (Seafile container reads it). `/mnt/storage/nutrition` (read-only) -> colinade only (OpenFoodFacts/USDA mirrors, `architecture/06-cross-machine-systems.md` §6.6).
 - Client mount options: `nfsvers=4.2, hard, intr, rsize=1048576, wsize=1048576, _netdev, x-systemd.automount, x-systemd.idle-timeout=600`
 - User mapping: `anonuid=1000, anongid=1000` to match *arr PUID/PGID, OR NFSv4 idmapping on both ends.
 - `/etc/exports`: `no_subtree_check, async`.
@@ -100,18 +100,18 @@
 
 ### What runs locally on coliNAS (Plex DB exception)
 
-**Critical:** Plex database lives on Gideon_AI local NVMe, NOT NFS (poor performance, corruption-prone); only media files on coliNAS via NFS. Same for Sonarr/Radarr/Jellyfin databases: DBs on local NVMe, content on NFS.
+**Critical:** Plex database lives on colinade local NVMe, NOT NFS (poor performance, corruption-prone); only media files on coliNAS via NFS. Same for Sonarr/Radarr/Jellyfin databases: DBs on local NVMe, content on NFS.
 
 ### Light Docker services on coliNAS
 
-- Beszel agent -> Beszel server; Scrutiny agent -> Scrutiny server; Alloy -> Loki (syslog + Docker logs); all on Gideon_AI.
+- Beszel agent -> Beszel server; Scrutiny agent -> Scrutiny server; Alloy -> Loki (syslog + Docker logs); all on colinade.
 - No heavy services (M.2 slots for hot caches). Phase 5 exception: OpenFoodFacts + USDA nutrition-DB mirrors (~42GB) on coliNAS, served over NFS (data files only) — see `architecture/06-cross-machine-systems.md` §6.6.
 
 ### Existing media library migration (Phase 2)
 
 ~40TB+ across 4 WD externals; biggest wall-clock task. Why migrate: re-downloading 40TB+ would take weeks and burn indexer hits + Usenet retention.
 
-1. Powered USB hub on Gideon_AI (already owned); plug WD externals in one at a time.
+1. Powered USB hub on colinade (already owned); plug WD externals in one at a time.
 2. `rsync -avh --progress --info=progress2 /mnt/wd-external-N/ /mnt/storage/media/[appropriate-folder]/`
 3. Per drive: `find /mnt/storage/media/[folder] -type f | wc -l` to verify count; spot-check 10-20 files.
 4. Do NOT reformat the WD externals; keep as offline cold backup.
@@ -123,17 +123,18 @@
 ### Local snapshots
 
 - rsnapshot to `/mnt/storage/backups/nas-snapshots/`: `/mnt/storage/seafile-data` (daily, weekly, monthly); `/mnt/storage/backups/docker-volumes` (daily); UGOS system config (weekly).
-- coliNAS is NOT a backup (primary storage with parity). Offsite backups go to B2 from Gideon_AI.
+- coliNAS is NOT a backup (primary storage with parity). Offsite backups go to B2 from colinade.
 
 ### Power management
 
-- APC UPS USB cable goes to Gideon_AI (coliNAS gets no USB); apcupsd on Gideon_AI monitors battery.
-- At ~20% battery, apcupsd:
+- APC UPS USB cable goes to colinade (coliNAS gets no USB); apcupsd on colinade monitors battery.
+- At ~20% battery, apcupsd on colinade:
   1. Sends SSH command to coliNAS: `sudo shutdown -h +1 "UPS low battery"`
   1. Waits 90 seconds for coliNAS to flush + shutdown
-  1. Initiates clean shutdown of Gideon_AI itself
+  1. Initiates clean shutdown of colinade itself
+- UPS plan nodes now also include Gideon_AI (`architecture/03b-gideon-ai-stack.md` §3b, up to 120 W) and the Mac mini (planned, `architecture/03c-software-factory.md` §3c). Their shutdown position is PROPOSED (Gideon_AI and Mac mini first), not yet adopted (`architecture/08-system-health-power-observability.md` §8; `architecture/15-open-questions.md` §15).
 - Auto-power-on after AC restore enabled on both.
-- Estimated runtime at ~150W combined load: 40-60 minutes before shutdown trigger.
+- Runtime estimate: open question; no figure claimed until recomputed with Gideon_AI (up to 120 W) and the Mac mini (`architecture/08-system-health-power-observability.md` §8; `architecture/15-open-questions.md` §15).
 
 ### Future expansion paths
 
@@ -143,7 +144,7 @@
 |Drives 6-8 (more 20TB Exos)|When >85% full on 5-drive array|Final: 6 data + 2 parity = 120TB usable, survives 2 simultaneous failures|
 |M.2 NVMe SSD cache pool|When Plex metadata thrashing or transcode buffer grows|Move `Cache/PhotoTranscoder` and `Media/localhost/*` first|
 |RAM upgrade 8GB → 64GB SODIMM|When DDR5 SODIMM prices ease (AI-driven RAM crisis)||
-|10GbE network upgrade|When Gideon_AI + Gideon_Beast both have 10GbE NICs and a 10GbE switch is justified||
+|10GbE network upgrade|When colinade + Gideon_Beast both have 10GbE NICs and a 10GbE switch is justified|Gideon_AI (M5 Max) already has dual 10GbE but links at LAN speed (2.5GbE) until the switch upgrade|
 |TrueNAS Scale migration|Only if UGOS proves limiting; preserves drives, reformat boot SSD||
 
 **URE math:** Exos X20 spec 1 URE per 10^15 bits; 20TB drive read = 1.6×10^14 bits = ~14% URE probability per drive. 1-parity rebuild reading 3 surviving data drives = ~36% chance of ≥1 URE (file-level loss with SnapRAID, not whole-array). 2-parity recovers it from the second parity stripe. **2-parity is the locked target before the 4th data drive.**

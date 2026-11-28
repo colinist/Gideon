@@ -2,11 +2,11 @@
 
 Gate 1 (Claude Code tool permissions) build config; tears down to narrow config. Companion to `build/build-kit.md`, `build/orchestration.md`, `architecture/07-data-governance-privacy.md` §7.6, `architecture/12-build-execution.md` §12.
 
-**Status:** Spec ready 2026-05-21. Apply in Phase 1 with the build kit (§12), before any Phase 2 work; tear down per §11 at the end of the last phase built (typically 7; Phase 8 is optional).
+**Status:** Spec ready 2026-05-21. Phase 1 in progress as of 2026-11-28; build kit already installed on colinade, so apply §4 there now. Apply in Phase 1 with the build kit (§12), before any Phase 2 work; tear down per §11 at the end of the last phase built (typically 7; Phase 8 is optional).
 
 **Scope.** BUILD-TIME only (granted at start, revoked at end, like `build/build-kit.md`); post-build uses §10. Leaving it = audit-surface risk (`architecture/07-data-governance-privacy.md` §7.6, `architecture/14-dont-list.md` §14).
 
-**Naming.** Distinct from the Gideon_AI sudo allowlist layer (`build/build-kit.md`). **Both needed during build**; confusing them is the top mistake.
+**Naming.** Distinct from the colinade sudo allowlist layer (`build/build-kit.md`). **Both needed during build**; confusing them is the top mistake.
 
 ## Table of contents
 
@@ -15,14 +15,14 @@ Gate 1 (Claude Code tool permissions) build config; tears down to narrow config.
 ## 1. Problem statement and the two-gate model
 
 - **Problem:** users approve ~93% of prompts (Anthropic): fatigue, no safety. Phase 2 alone ~20-28 h agent time (`architecture/12-build-execution.md` §12.3) = hundreds of taps, tripling build time.
-- Post-build mostly vanishes (self-healing n8n + Qwen3-14B + runbooks, `architecture/06-cross-machine-systems.md` §6.5): broad during build, narrow after.
+- Post-build mostly vanishes (self-healing n8n on colinade + Qwen 3.8 Flash on Gideon_AI + runbooks, `architecture/06-cross-machine-systems.md` §6.5): broad during build, narrow after.
 - Does NOT solve it: `CLAUDE.md`/system-prompt instructions to skip checks (runtime enforces); Claude learning tolerance.
-- Solves it: `allowedTools` in `.claude/settings.json`; optional Auto mode (§5); `--dangerously-skip-permissions` only in sandboxed envs (never Gideon_AI or work laptop).
+- Solves it: `allowedTools` in `.claude/settings.json`; optional Auto mode (§5); `--dangerously-skip-permissions` only in sandboxed envs (never colinade, Gideon_AI or work laptop).
 
 **Two gates during build:**
 
-- **Gate 1 = `allowedTools`**: work laptop `.claude/settings.json`; Gideon_AI `~/.claude/settings.json` (`claude` user, uid 1001).
-- **Gate 2 = sudo allowlist + Tier A/B/C reviewer** (`claude-sudo` -> `claude-build-reviewer`), Gideon_AI, build phases only; `build/build-kit.md`.
+- **Gate 1 = `allowedTools`**: work laptop `.claude/settings.json`; colinade `~/.claude/settings.json` (`claude` user, uid 1001).
+- **Gate 2 = sudo allowlist + Tier A/B/C reviewer** (`claude-sudo` -> `claude-build-reviewer`), colinade, build phases only; `build/build-kit.md`.
 - Gate 2 is revoked at the end of EVERY phase (`build/build-kit.md` §13); at end of build Gate 1 is narrowed, not removed (§10-11).
 
 ## 2. What an `allowedTools` config can and can't do
@@ -120,7 +120,7 @@ At the **project repo root** (with `architecture/`). Version-controlled; replace
     "Bash(systemctl --user status*)",
     "Bash(journalctl --no-pager*)",
 
-    "Bash(ssh gideon-ai*)",
+    "Bash(ssh colinade*)",
     "Bash(ssh colinas*)",
     "Bash(ssh gideon-beast*)",
     "Bash(scp*)",
@@ -177,7 +177,7 @@ At the **project repo root** (with `architecture/`). Version-controlled; replace
 - `curl --head` / `curl -s -o /dev/null`: reachability only.
 - Installs: lockfile-based or `--user` only; targeted installs need approval.
 
-## 4. Per-host extensions (build-time on Gideon_AI)
+## 4. Per-host extensions (build-time on colinade)
 
 The `claude` user (uid 1001, `build/build-kit.md` §10) needs **additional** patterns at `/home/claude/.claude/settings.json`. **Not in project repo** (host-specific); keep in host config backup. **Deleted at end of build per §11, not replaced** (the `claude` user persists with zero sudo; only this settings file is removed).
 
@@ -221,7 +221,7 @@ Critical: **`Bash(claude-sudo*)`** runs `claude-sudo` unprompted, entering `clau
 
 - Auto mode (March 2026): classifier middle ground between strict prompts and `--dangerously-skip-permissions`; recovers from blocks. Complements, not replaces, the allowlist.
 - **Work laptop (build):** enable via `/permissions`; allowlist ~80%, Auto mode safe long-tail.
-- **Gideon_AI (claude user):** not recommended (redundant given Gate 2); static `allowedTools` only.
+- **colinade (claude user):** not recommended (redundant given Gate 2); static `allowedTools` only.
 - **Post-build:** disable globally.
 
 ## 6. The deny-list — patterns that stay prompted forever
@@ -229,7 +229,7 @@ Critical: **`Bash(claude-sudo*)`** runs `claude-sudo` unprompted, entering `clau
 Build-time and post-build. **Never** add to `allowedTools` regardless of friction:
 
 - `Bash(rm*)`.
-- `Bash(sudo *)` on laptop; Gideon_AI uses `claude-sudo` (build) or prompts (post-build).
+- `Bash(sudo *)` on laptop; colinade uses `claude-sudo` (build) or prompts (post-build).
 - `Bash(curl * | sh)`, `Bash(wget * | sh)`, `Bash(* | bash)`, `Bash(* | sh)`: piped exec = prompt-injection vector.
 - `Bash(chmod*)`, `Bash(chown*)`
 - `Bash(dd*)`, `Bash(mkfs*)`, `Bash(parted*)`, `Bash(fdisk*)`: block-device ops.
@@ -248,7 +248,7 @@ Build-time and post-build. **Never** add to `allowedTools` regardless of frictio
 |Phase|CC activity|Gate 1|Gate 2|Colin-interrupts|
 |---|---|---|---|---|
 |1 — Privacy/Security|Low|Low|**Higher** — no LiteLLM yet, Tier B falls back to terminal prompts (build-kit §2)|~5-10 min per work-unit batch|
-|2 — AI brain + Plex/*arr|**High** (MCP wrappers, *arr)|Low|Low — LiteLLM live, full Tier A/B/C|~5% of commands|
+|2 — AI brain (inference on Gideon_AI; LiteLLM/Open WebUI/MCPs on colinade) + Plex/*arr|**High** (MCP wrappers, *arr)|Low|Low — LiteLLM live, full Tier A/B/C|~5% of commands|
 |3 Sensitive-data, 6 Messaging, 7 Smart home|Medium|Low|Low|~5%|
 |4 Personal finance|Medium-high|Low|Low|~5%|
 |5 Health|Medium|Low|Low + per-call S3 grants (§7.10) for medical reads|~5% + medical-grant taps|
@@ -359,7 +359,7 @@ Add surprises; remove dead entries.
 ### What's gone vs build-time
 
 - Write/Edit; `Bash(git add/commit/push)`; `Bash(ssh *)`; `Bash(docker compose *)`; all package installs; all rsync; `scp`, `mkdir`, `cp`, `mv`, `touch`, `tee`: all prompt.
-- No per-host extension on Gideon_AI: `claude-sudo` remains installed but the sudoers allowlist is revoked, so it grants nothing; host sudo needs Colin's password live.
+- No per-host extension on colinade: `claude-sudo` remains installed but the sudoers allowlist is revoked, so it grants nothing; host sudo needs Colin's password live.
 
 ### What this means in practice
 
@@ -380,10 +380,10 @@ git commit -m "claude code: tear down build-time allowlist, install post-build m
 git push
 ```
 
-### Step 2 — Remove the per-host extension on Gideon_AI
+### Step 2 — Remove the per-host extension on colinade
 
 ```bash
-ssh claude@gideon-ai 'rm -f ~/.claude/settings.json'
+ssh claude@colinade 'rm -f ~/.claude/settings.json'
 ```
 
 NOT automatic: revoke-claude-sudo never removes the `claude` user, so run the rm command above.
@@ -439,11 +439,11 @@ git commit -m "claude code: install build-time allowedTools config per build/cla
 
 Restart sessions.
 
-### On Gideon_AI (during/after build-kit install per Phase 1)
+### On colinade (during/after build-kit install per Phase 1)
 
 ```bash
 # As the claude user
-ssh claude@gideon-ai
+ssh claude@colinade
 mkdir -p ~/.claude
 # Paste §4 block into ~/.claude/settings.json
 chmod 600 ~/.claude/settings.json
@@ -467,6 +467,7 @@ Allowlisted prompts: check JSON/path. Non-allowlisted does NOT prompt: wrong fil
 
 - `build/build-kit.md`: Gate 2, per-phase lifecycle
 - `build/orchestration.md`: multi-agent model
+- `architecture/03b-gideon-ai-stack.md` §3b (Gideon_AI, M5 Max AI brain: not covered by the `claude` user/Gate 2 build kit, which live on colinade)
 - `architecture/07-data-governance-privacy.md` §7.6 (privileged-command review), `architecture/12-build-execution.md` §12 (execution model), `architecture/14-dont-list.md` §14 (DON'T list, stale-allowlist risk)
 - Permissions docs: https://docs.claude.com/en/docs/claude-code/overview
 - Auto mode (March 2026): https://www.anthropic.com/engineering/claude-code-auto-mode

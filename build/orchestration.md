@@ -2,6 +2,8 @@
 
 Build-execution model minimizing Colin's keyboard time, preserving §7.6 trust + review. Companion to `architecture/` and other playbooks.
 
+**Build status (2026-11-28):** Phase 1 in progress on colinade (Debian 13 + LUKS, phase-0 script run, Tailscale + key-only SSH, build kit installed). Phase-1 vendor signups and identity ceremony UNVERIFIED; audit and confirm before Phase 1 closes. Host rename `gideon-ai` -> `colinade` precedes the M5 Max joining as `gideon-ai`.
+
 **Locked design constraints (May 2026):**
 - Async approval ~30 s via push-notification tap.
 - Cowork computer-use trust scope Tier 2: vendor signups + first-runs YES, payments + 2FA NO.
@@ -18,7 +20,7 @@ Every human step closes in <=30 s phone tap; Cowork pings only for genuine decis
 
 Cast: see `architecture/12-build-execution.md` §12.1. Talks to Colin:
 - **Cowork:** only on `gideon-approvals`.
-- **Builders (Claude Code, N parallel, default cap 3-4):** never; escalate via Cowork. Deploy on Gideon_AI/Gideon_Beast under sudoers allowlist (§7.6); never self-certify.
+- **Builders (Claude Code, N parallel, default cap 3-4):** never; escalate via Cowork. Deploy on colinade (services backbone, all non-inference services), Gideon_AI (BOSGAME M5 MAX, AI brain: inference endpoints only) and Gideon_Beast (Tdarr node only) under sudoers allowlist (§7.6); never self-certify.
 - **Checkers (paired 1:1):** never. Verify artifact matches spec, Uptime Kuma probe green, no `architecture/07-data-governance-privacy.md` §7 / `architecture/14-dont-list.md` §14 DON'T violation, no plaintext secrets; REJECT bounces to builder.
 - **Gates (reviewer agents, §7.6 Tier A/B/C, plan reviewer):** only Tier C, plan-review ESCALATE, reviewer disagreement.
 - **Colin:** tap-yes on push, ~30 s SLA.
@@ -77,7 +79,7 @@ dispatch:
   work_unit: "arr-media-mcps"
   name: "Arr & media MCP wrappers"
   precondition:
-    - "AI brain work units complete (mcp_audit table shows successful deployments)"
+    - "AI brain work units complete: colinade services (LiteLLM, Open WebUI, MCPs) and Gideon_AI inference endpoints (see `architecture/03b-gideon-ai-stack.md` §3b), and the mcp_audit table shows successful deployments"
     - "no active lockdown flag"
   cowork_pre_steps:
     - action: "verify Cloudflare Workers API token is present in /opt/homelab/.env.sops"
@@ -124,6 +126,14 @@ Polls (or webhooks): `/var/log/claude-build-reviewer.log` (completions/rejection
 
 Declarative blocks; Code plans, runs `claude-plan-review`, executes within prompt + reviewer bounds; Cowork only sequences and routes approvals.
 
+### AckTalk: agent-to-agent channel (owner decision 2026-11-28)
+
+AckTalk is the owner's own project, built separately (repo `~/Github/AckTalk`; v1 hardening, v2 in design). It is the agent-to-agent channel between agent seats: Claude Code, Codex and local Qwen sessions, plus Inkling/Gemini/Copilot on the Mac mini factory (`architecture/03c-software-factory.md` §3c). It carries the dispatch protocol above; it does not change it (same `dispatch:` blocks, completion signals, checker pairing, reviewer gates, `gideon-approvals` for Colin).
+- **How messages travel:** LAN hub (default host colinade). Seats on different machines (colinade, Gideon_AI Qwen, Mac mini factory sessions per `architecture/03c-software-factory.md` §3c) join as clients and message each other. Hooks check mail at every tool boundary, a session cannot go idle holding unread urgent mail, and a parked agent escalates to Colin (via `gideon-approvals`).
+- **Lane 2 only:** AckTalk carries subscription-seat agentic work (build tasks, long sessions). Small programmatic calls stay on LiteLLM + API keys (lane 1). See `architecture/06-cross-machine-systems.md` §6 and `architecture/12-build-execution.md` §12.
+- **Data rule:** a cloud seat receives only what `architecture/07-data-governance-privacy.md` §7.2 allows cloud models (S4, plus code in the Mac mini factory). AckTalk messages or rooms addressed to cloud seats never carry S1-S3 content (dispatch prompts, `files_in_context`, builder output relayed to a cloud seat included). Enforcement must be designed before lane 2 carries any Gideon data (open question, `architecture/15-open-questions.md`).
+- **Status:** not built for Gideon yet; until it is, the Dispatch + file-based handoff below stay the working mechanism.
+
 ## 4. Why the reverse direction (Code -> Cowork) doesn't exist yet
 
 Code cannot trigger Cowork tasks (#25791); CLAUDE.md / source of truth is shared alignment. Locked file-based handoff:
@@ -133,11 +143,11 @@ Code cannot trigger Cowork tasks (#25791); CLAUDE.md / source of truth is shared
 3. On completion Cowork deletes the file, writes `/opt/homelab/ui-complete/<phase>-<step>.json`
 4. Code's loop sees it, resumes
 
-Don't design assuming a reverse bridge.
+Don't design assuming a reverse bridge. AckTalk (§3) is expected to cover agent-to-agent messaging once built separately; until then this file handoff is the mechanism.
 
 ## 5. Push-notification design — the four lanes
 
-Four ntfy topics per `architecture/06-cross-machine-systems.md` §6.1 (locked); the build-decision lane is `gideon-approvals`. Severity Tier 1/2/3 is defined in `architecture/03-gideon-ai-stack.md` §3 Monitoring.
+Four ntfy topics per `architecture/06-cross-machine-systems.md` §6.1 (locked); the build-decision lane is `gideon-approvals`. Severity Tier 1/2/3 is defined in `architecture/03-colinade-stack.md` §3 Monitoring.
 
 | Lane | Topic | Sound | Latency expectation | Examples |
 |---|---|---|---|---|
@@ -154,7 +164,7 @@ Every `gideon-approvals` notification:
 Title: Phase 2 / work unit: deploy Overseerr MCP
 
 Reviewer: both APPROVE
-Plan: deploy Overseerr MCP wrapper at mcp-overseerr.thecol.in (name per the mcp-<name>.thecol.in convention in SoT 7.3; needs Colin's confirmation, request.thecol.in is the Overseerr UI),
+Plan: deploy Overseerr MCP wrapper at mcp-overseerr.thecol.in (name per the mcp-<name>.thecol.in convention in `architecture/07-data-governance-privacy.md` §7.3; needs Colin's confirmation, request.thecol.in is the Overseerr UI),
 behind CF Access base scope, image pinned to <version>,
 SOPS-encrypted secrets, Uptime Kuma probe added.
 Estimated impact: +1 service, no schema changes, no MCP scope
@@ -198,7 +208,7 @@ A/D units within a phase fan out to parallel builder+checker pairs.
 | Phase | Dominant patterns | Estimated Colin taps |
 |---|---|---|
 | 1 — Privacy/Security foundation | B (vendor signups) + C (LUKS, Authy/Vaultwarden/Shamir, Tailnet Lock signing) + D | 22-28 (most of total — vendor batch + identity ceremony) |
-| 2 — AI brain + Plex/*arr | B (Plex first-run, Wizarr) + C (Anthropic key) + Physical (drive insertion) + D | 6-9 |
+| 2 — AI brain (inference on Gideon_AI; LiteLLM, Open WebUI, MCPs on colinade) + Plex/*arr | B (Plex first-run, Wizarr) + C (Anthropic key) + Physical (drive insertion) + D | 6-9 |
 | 3 — Sensitive-data infra | C (scope-grant test, lockdown card) + A + D | 1-3 |
 | 4 — Personal finance | B (Adobe export, bank-alert rules, vendor data requests) + D | 5-8 |
 | 5 — Health & wellness | B (Health Connect grants, Fitbit/Omron pairing) + Physical (Pixel Watch, Omron) + D | 2-4 |
@@ -335,13 +345,14 @@ cowork_scope:
 | Tier B reviewers agree, Colin disagrees later | Already executed | `revoke` via relevant playbook (e.g. rollback Compose change); audit log shows approval chain |
 | Phase precondition unmet | Phase fails immediately | Escalate with failed precondition |
 | Lockdown flag (`~/homelab/.lockdown`) set mid-phase | Code actions refused; Cowork pauses | Colin clears flag; resume from last successful dispatch |
+| Gideon_AI unreachable | S2/S3 requests fail closed: queue or error, never cloud fallback | Retry on recovery; escalate if the phase precondition needs inference |
 | Decision past expiry | Phase pauses (default) | Follow-up Tier 2 notification; Colin extends or rejects |
 
 ## 11. Tradeoffs and mitigations
 
 **Tradeoff:** more computer-use decisions unwatched; wider attack surface if Cowork misreads a UI. Mitigations:
 - Tier 2 scope excludes payments and 2FA (dispatch scope block); bounded per-phase by explicit scope (§9)
-- Falco watches everything hitting the host and config-file writes (`architecture/03-gideon-ai-stack.md` §3 Security)
+- Falco watches everything hitting the host and config-file writes (`architecture/03-colinade-stack.md` §3 Security)
 - Lockdown trigger card in Colin's wallet (§7.5)
 - Decision queue = paper trail (§7 above)
 - Reviewer agents (Tier A/B/C) gate every sudo; plan reviewer at every phase boundary (§7.6)
@@ -359,14 +370,15 @@ cowork_scope:
 | Cowork's polling interval for `/var/log/claude-build-reviewer.log` | Default 30s; tune after first phase |
 | `decision_queue` in receipts Postgres or its own tiny Postgres | Likely its own: no mixing with sensitive S2/S3 data, smaller backup scope |
 | Discord webhook fallback for failed ntfy delivery | Confirm webhook URL is in Vaultwarden, not plaintext anywhere |
-| Email fallback (delivery via Postfix relay) | Configure when the Postfix null-client relay (`architecture/03-gideon-ai-stack.md` §3 SMTP relay) is deployed; phase assignment pending user decision |
-| Cowork's runtime location for build phase | Cowork runs in VM on Colin's M1 Mac. approve.thecol.in is a public HMAC-token Worker (no Tailscale needed); Cowork polls decision_queue directly, so only verify the VM can reach Postgres/decision_queue (Tailscale-on-Mac during the build window) |
+| Email fallback (delivery via Postfix relay) | Configure when the Postfix null-client relay (`architecture/03-colinade-stack.md` §3 SMTP relay) is deployed; phase assignment pending user decision |
+| Cowork's runtime location for build phase | Cowork runs in VM on Colin's M1 Mac. approve.thecol.in is a public HMAC-token Worker (no Tailscale needed); Cowork polls decision_queue directly, so only verify the VM can reach Postgres/decision_queue on colinade (Tailscale-on-Mac during the build window) |
 | Surface decision-queue state to mobile beyond ntfy | Maybe small PWA at decisions.thecol.in — defer until first 2 phases done |
 | "Delegate to chat" option opening Claude chat with full context | Yes, as secondary action behind Approve/Reject |
-| How Cowork monitors file-based Code -> Cowork handoff | Scheduled task checks `/opt/homelab/needs-ui/` every 60s; simplify if bridge ships |
+| How Cowork monitors file-based Code -> Cowork handoff | Scheduled task checks `/opt/homelab/needs-ui/` every 60s; simplify if bridge or AckTalk ships |
+| AckTalk hub host, lane routing rule, lane-2 data-rule enforcement, subscription-terms check, training/retention settings on subscription accounts | Tracked in `architecture/15-open-questions.md`; hub defaults to colinade |
 
 ## Companion documents
 
 `architecture/` · `reference/external-docs.md` · `build/build-kit.md` · `pipelines/receipts.md` · `pipelines/messaging.md` · `pipelines/biometrics.md`
 
-*Last updated: 2026-05-17 (multi-agent model + 8-phase renumbering). Locked: Tier 2 Cowork scope, ~30s push approval SLA, ~55-80 tap target; specifics refined at executable-format pass before Phase 1.*
+*Last updated: 2026-11-28 (Gideon_AI = M5 Max inference, colinade = services host; Phase 1 status). Earlier: 2026-05-17 (multi-agent model + 8-phase renumbering). Locked: Tier 2 Cowork scope, ~30s push approval SLA, ~55-80 tap target; specifics refined at executable-format pass before Phase 1.*

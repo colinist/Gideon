@@ -1,8 +1,8 @@
 # Messaging Integration Playbook
 
-Unified messaging archive (WhatsApp, Google Messages SMS + RCS) via self-hosted Matrix bridges -> Postgres, bge-m3 semantic search, Whisper voice-note transcription on Gideon_Beast, cross-domain joins via `ai.thecol.in`. Companion to `architecture/`, `pipelines/receipts.md`.
+Unified messaging archive (WhatsApp, Google Messages SMS + RCS) via self-hosted Matrix bridges -> Postgres, bge-m3 semantic search, Whisper voice-note transcription on Gideon_AI (M5 Max), cross-domain joins via `ai.thecol.in`. Companion to `architecture/`, `pipelines/receipts.md`.
 
-**Status:** Spec ready. Builds in SoT Phase 6 (M1-M9 are its sub-phases). Deploys after receipt playbook Phase D (Postgres + Metabase) is live (shares Postgres on Gideon_AI).
+**Status:** Spec ready. Builds in SoT Phase 6 (M1-M9 are its sub-phases). Deploys after receipt playbook Phase D (Postgres + Metabase) is live (shares Postgres on colinade). Voice-note transcription (M5) needs Gideon_AI (M5 Max) delivered; until then the queue holds (see `architecture/03b-gideon-ai-stack.md` §3b).
 
 **Privacy:** class S2 (`architecture/07-data-governance-privacy.md` §7.1), strictest: never external, excluded from Sheets sync, Tailscale + CF Access only, encrypted at rest, "sensitive scope" in MCP wrapper (§12).
 
@@ -14,30 +14,30 @@ Unified messaging archive (WhatsApp, Google Messages SMS + RCS) via self-hosted 
 
 ```
    Pixel 10 Pro Fold (your phone, source of truth)
-     - WhatsApp app (Multi-device mode) -> linked device -> mautrix-whatsapp on Gideon_AI
-     - Google Messages app -> Messages-for-Web QR pair -> mautrix-gmessages on Gideon_AI
-   Gideon_AI (Docker stack):
+     - WhatsApp app (Multi-device mode) -> linked device -> mautrix-whatsapp on colinade
+     - Google Messages app -> Messages-for-Web QR pair -> mautrix-gmessages on colinade
+   colinade (Docker stack):
      Synapse (Matrix homeserver) <- appservice protocol <- mautrix-whatsapp + mautrix-gmessages
        -> each conversation = one Matrix room; each message = one Matrix event
-   n8n on Gideon_AI: Client-Server API /sync subscriber loop; per new event parse
+   n8n on colinade: Client-Server API /sync subscriber loop; per new event parse
      platform/direction/counterparty/body/media, branch:
        - Text -> bge-m3 embed -> INSERT messages
        - Image -> save to Paperless or /mnt/storage/media
-       - Voice -> enqueue transcription_queue (Gideon_Beast consumes)
+       - Voice -> enqueue transcription_queue (Gideon_AI consumes)
        - Video/doc -> save to media store
-   Postgres on Gideon_AI (same instance as receipts):
+   Postgres on colinade (same instance as receipts):
      messages, contacts, message_attachments, transcription_queue
      + shared: receipts, transactions, biometric_daily — all joinable
-   Gideon_Beast (Bazzite) when awake polls transcription_queue:
-     Whisper (large-v3) via faster-whisper on RTX 3080 -> transcribe ->
-     write back message_attachments.transcript + bge-m3 embed via Gideon_AI API
+   Gideon_AI (M5 Max) serves transcription_queue jobs dispatched from colinade:
+     Whisper (large-v3) -> transcribe ->
+     write back message_attachments.transcript + bge-m3 embed via Gideon_AI inference endpoint
    MCP wrapper (mcp-messages.thecol.in), Tailscale-only or CF Access single-user
      -> ai.thecol.in / Claude Desktop
    "What did Sarah say about the Tahoe trip?" / "Voice notes mentioning the homelab build" /
    "When did I last talk to mom?" / "Did anyone text me on the day I bought that $312 thing?"
 ```
 
-- **Added:** Synapse, mautrix-whatsapp, mautrix-gmessages (Docker); DBs `synapse`, `mautrix_whatsapp`, `mautrix_gmessages`; `receipts` tables `messages`, `contacts`, `message_attachments`, `transcription_queue`; n8n workflows (sync subscriber, dispatcher); Whisper on Gideon_Beast; `chat.thecol.in` (Tailscale-only, never CF).
+- **Added:** Synapse, mautrix-whatsapp, mautrix-gmessages (Docker); DBs `synapse`, `mautrix_whatsapp`, `mautrix_gmessages`; `receipts` tables `messages`, `contacts`, `message_attachments`, `transcription_queue`; n8n workflows (sync subscriber, dispatcher); Whisper on Gideon_AI; `chat.thecol.in` (Tailscale-only, never CF).
 - **Reused:** Postgres, bge-m3, Paperless-ngx, Cloudflare Workers, Tailscale, ntfy, Vaultwarden (tokens), Restic.
 - **Not used:** Beeper/Texts.com/commercial aggregators; Synapse federation DISABLED; no CF Tunnel for Matrix.
 
@@ -165,7 +165,7 @@ CREATE TABLE group_filter_rules (
 
 ### M1.1 Subdomain + DNS
 
-Cloudflare DNS: `chat.thecol.in A <Tailscale IP of Gideon_AI>` (Proxy: OFF). Tailscale-only; never CF-proxied.
+Cloudflare DNS: `chat.thecol.in A <Tailscale IP of colinade>` (Proxy: OFF). Tailscale-only; never CF-proxied.
 
 ### M1.2 Postgres preparation
 
@@ -220,7 +220,7 @@ Password + admin token (`POST /_matrix/client/r0/login`) to Vaultwarden (n8n + M
 
 ### M1.6 First-run Element client (optional but recommended)
 
-Element -> homeserver `https://chat.thecol.in` (Caddy on Gideon_AI bound to the Tailscale address only, reverse_proxy 127.0.0.1:8008; Synapse port stays localhost-bound), login `@colin:chat.thecol.in`; for debugging.
+Element -> homeserver `https://chat.thecol.in` (Caddy on colinade bound to the Tailscale address only, reverse_proxy 127.0.0.1:8008; Synapse port stays localhost-bound), login `@colin:chat.thecol.in`; for debugging.
 
 ## 5. Phase M2 — WhatsApp bridge
 
@@ -245,20 +245,20 @@ Use long-polling `/sync` (Option 1; 1-3s delay, no Synapse config changes), not 
 - `m.video`/`m.file`: download, INSERT
 - ON CONFLICT (matrix_event_id) DO NOTHING.
 
-**Embedding:** `POST http://ollama:11434/api/embeddings {"model":"bge-m3","prompt":$body}` -> 1024-dim, cast `vector(1024)`; ~50ms on iGPU; `metadata_only` skips it.
+**Embedding:** `POST http://gideon-ai:<port>/<path per architecture/03b-gideon-ai-stack.md>` with model bge-m3 (Gideon_AI inference endpoint over LAN/tailnet; runtime TBD, `architecture/03b-gideon-ai-stack.md` §3b) -> 1024-dim, cast `vector(1024)`; `metadata_only` skips it.
 
 **One-way only** (WhatsApp/Gmessages -> Matrix -> Postgres); no "reply via AI brain" (ban risk; Element can send). AI drafts copy-pasted into real apps: zero ToS risk.
 
 **Backfill:** after bridge initial backfill, one-time n8n workflow walks all rooms (`/messages?from=START&dir=b`) to a cutoff date via same parser.
 
-## 8. Phase M5 — Voice note transcription (Whisper on Gideon_Beast)
+## 8. Phase M5 — Voice note transcription (Whisper on Gideon_AI)
 
-Whisper-large-v3 needs ~10GB VRAM; Gideon_AI iGPU busy with bge-m3 + Qwen3-14B -> RTX 3080 (10GB), when awake.
+Whisper-large-v3 runs on Gideon_AI (M5 Max, unified memory) alongside bge-m3 and Qwen 3.8 Flash (`architecture/03b-gideon-ai-stack.md` §3b). Gideon_Beast has no AI duties and is not involved.
 
-Container on Gideon_Beast: `lscr.io/linuxserver/faster-whisper:gpu`, `runtime: nvidia`, `WHISPER_MODEL: large-v3`, mounts `/mnt/storage/media/messages:/input:ro`. Dispatcher (n8n on Gideon_AI, cron 60s): `SELECT * FROM transcription_queue WHERE status='pending' ORDER BY queued_at LIMIT 5` -> Beast awake? (ping tailscale IP; down -> WoL, wait 30s, retry once; still down -> skip, retry in 1h) -> per attachment: mark processing -> SSH to Beast `docker exec whisper-worker faster-whisper-cli /input/{path} --output-format json` -> parse text/language/segments/confidence -> UPDATE message_attachments (transcript, lang, avg confidence) -> Ollama embedding -> UPDATE transcript_embedding -> mark done -> ntfy "voice note transcribed: {first 100 chars}".
+Whisper-large-v3 served on Gideon_AI (runtime per `architecture/03b-gideon-ai-stack.md` §3b). Dispatcher (n8n on colinade, cron 60s): `SELECT * FROM transcription_queue WHERE status='pending' ORDER BY queued_at LIMIT 5` -> Gideon_AI reachable? (down -> skip, retry in 1h) -> per attachment: mark processing -> send `/mnt/storage/media/messages/{path}` (read-only) to the Gideon_AI Whisper endpoint -> parse text/language/segments/confidence -> UPDATE message_attachments (transcript, lang, avg confidence) -> embedding via Gideon_AI -> UPDATE transcript_embedding -> mark done -> ntfy "voice note transcribed: {first 100 chars}".
 
-- **Sleep:** no WoL for transcription alone. Daily 3am cron WoLs Beast, drains queue, lets it sleep. Urgent: manual "transcribe voice notes now".
-- **Backup:** Beast unreachable >24h -> whisper-base/small on Gideon_AI (mark `transcript_confidence < 0.7`).
+- **Gideon_AI unreachable:** fail closed; jobs stay `pending` and drain on reconnect. No cloud fallback, no smaller-model fallback on another machine.
+- **Before M5 Max delivery:** transcription waits (queue holds). Any colinade stopgap is an open question (`architecture/15-open-questions.md`).
 
 ## 9. Phase M6 — Counterparty identity graph
 
@@ -295,7 +295,7 @@ Tailnet devices auto-grant `messages:read` (scope auto-granted; each tool call n
 
 ### M7.4.1 Data-class tagging for LiteLLM routing (per §7.2)
 
-Every `mcp-messages` result carries `x-data-class: S2`; LiteLLM pre-routing hook pins any conversation touching S2 to local Qwen3-14B (no Anthropic cloud escalation regardless of complexity).
+Every `mcp-messages` result carries `x-data-class: S2`; LiteLLM pre-routing hook pins any conversation touching S2 to local Qwen 3.8 Flash on Gideon_AI (no Anthropic cloud escalation regardless of complexity).
 
 ```typescript
 function tagDataClass(response: Response): Response {
@@ -315,7 +315,7 @@ async def pre_call_hook(user_api_key_dict, cache, data, call_type):
         for m in msgs
     )
     if tainted:
-        data["model"] = "ollama/qwen3:14b-q4"  # Pin to local
+        data["model"] = "<gideon-ai Qwen 3.8 Flash alias per architecture/03b-gideon-ai-stack.md §3b>"  # Pin to local (Gideon_AI endpoint; fail closed if unreachable)
         await log_audit(user_api_key_dict, "routing_pinned_local", "S2_taint")
     return data
 ```
@@ -384,14 +384,14 @@ bge-m3 embed computed by n8n / MCP wrapper at query time, not Postgres. **M8.6 d
 - **Never syncs externally:** Google Sheets sync WHERE-excludes `messages`/`message_attachments`; XLSX exports allowlist tables (messages not on it); Open WebUI/AnythingLLM shared mode: `messages` schema invisible.
 - **Right-to-delete:** stop bridges -> purge structured rows for room -> `synapse ... purge_room <room_id>` -> Restic forget+prune -> restart bridges.
 - **Retention (§7.4):** `messages` indefinite (`room_retention_policy.ttl_days` per marked room, e.g. 90/365 for chatty groups); `message_attachments` inherit parent; voice transcripts + `.ogg` **2 years** (incoming and outgoing alike). Nightly n8n purge honoring `keep` flags; weekly Tier 3 digest of purges. "keep my conversation with mom" -> AI sets `keep=true`.
-- **LiteLLM (§7.2):** context incl. `messages`/`message_attachments` stays on local Qwen3-14B, pinned sticky; no carve-outs (§14).
+- **LiteLLM (§7.2):** context incl. `messages`/`message_attachments` stays on local Qwen 3.8 Flash (Gideon_AI), pinned sticky; Gideon_AI unreachable -> queue/error, never cloud; no carve-outs (§14).
 - **Operational:** never log message bodies (IDs only; ntfy "voice note from {sender}"); `mcp_audit` logs tool name/query/result-count, not content; Element session hygiene.
 
 ## 13. What works, what's fragile
 
-- **Reliable:** mautrix-whatsapp; Synapse + Postgres; /sync subscriber; bge-m3 search; Whisper-large-v3 on RTX 3080 (~10x realtime); cross-domain joins once contacts clean.
+- **Reliable:** mautrix-whatsapp; Synapse + Postgres; /sync subscriber; bge-m3 search; Whisper-large-v3 on Gideon_AI; cross-domain joins once contacts clean.
 - **Fragile:** mautrix-gmessages drift (silent stop after days/weeks; re-pair ~every 2-3 months (~4-6x/year)); phone offline = SMS gap (catches up on reconnect); contact dedup (5 min/month); WhatsApp ToS gray zone (safe in practice, not 100% policy-safe); group noise (`metadata_only` on first encounter); Whisper on accented/code-switched/low-quality audio (filter by confidence).
-- **Out of scope:** iMessage (Mac relay); sending via bridge (ToS risk); real-time push to AI brain (~5s latency); Whisper while Beast offline >24h (small-model fallback); per-row encryption with AI-only decrypt (much bigger).
+- **Out of scope:** iMessage (Mac relay); sending via bridge (ToS risk); real-time push to AI brain (~5s latency); Whisper while Gideon_AI unreachable (queue holds, no fallback); per-row encryption with AI-only decrypt (much bigger).
 
 ### Estimated build time
 
@@ -399,7 +399,7 @@ M1 2-3h; M2 1-2h; M3 1-2h; M4 4-6h (meatiest); M5 2-3h; M6 30 min + ongoing; M7 
 
 ### Estimated ongoing cost
 
-**$0/month**; Whisper electricity (Beast wakes daily ~5 min) negligible. Storage: voice notes heaviest (~1MB/min; ~50MB/year/platform).
+**$0/month**; Whisper electricity on Gideon_AI negligible. Storage: voice notes heaviest (~1MB/min; ~50MB/year/platform).
 
 ## 14. Deployment order
 

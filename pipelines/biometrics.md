@@ -1,6 +1,6 @@
 # Biometrics Integration Playbook
 
-Local-first health/fitness pipeline: Pixel Watch → Pixel 10 Pro Fold → Fitbit + Google Fit → Health Connect → Postgres on Gideon_AI → `ai.thecol.in`; cross-domain joins (finance, messaging, travel, media, nutrition).
+Local-first health/fitness pipeline: Pixel Watch → Pixel 10 Pro Fold → Fitbit + Google Fit → Health Connect → Postgres on colinade → `ai.thecol.in`; cross-domain joins (finance, messaging, travel, media, nutrition).
 
 Companion to `architecture/`, `pipelines/receipts.md`, `pipelines/messaging.md`, `pipelines/nutrition.md`.
 
@@ -55,7 +55,7 @@ Companion to `architecture/`, `pipelines/receipts.md`, `pipelines/messaging.md`,
    └──────────────────────┬──────────────────────────────┘
                           │ Tailscale
                           ▼
-   Gideon_AI (Minisforum AI X1 Pro-370)
+   colinade (Minisforum AI X1 Pro-370)
    ┌─────────────────────────────────────────────────────┐
    │  Home Assistant                                     │
    │   - exposes sensor.health_connect_*                 │
@@ -110,7 +110,7 @@ Companion to `architecture/`, `pipelines/receipts.md`, `pipelines/messaging.md`,
 ### The workaround
 
 - `colinist@gmail.com` signed into Fitbit app on Pixel Fold; Google Fit + everything else stay on `colin@thecol.in`.
-- HC is device-local, account-agnostic: Fitbit writes to HC; bridge pushes to Gideon over Tailscale.
+- HC is device-local, account-agnostic: Fitbit writes to HC; bridge pushes to colinade over Tailscale.
 - Single-purpose (no email, no SSO); Vaultwarden + Authy TOTP; recovery = `colin@thecol.in`.
 
 ### What this unlocks
@@ -696,7 +696,7 @@ export default {
 };
 ```
 
-`x-data-class` pins downstream LLM calls to local Qwen3-14B (§7.2). **Biometric data never escalates to Anthropic API.**
+`x-data-class` pins downstream LLM calls to local Qwen 3.8 Flash on Gideon_AI (M5 Max; `architecture/03b-gideon-ai-stack.md` §3b) via LiteLLM on colinade (§7.2). **Biometric data never escalates to Anthropic API.**
 
 ### B6.3 MCP tools
 
@@ -817,7 +817,7 @@ Steps travel vs home days; workouts vs spend; activity vs message volume (scatte
 
 ### B8.2 Encryption
 
-Gideon_AI NVMe LUKS-encrypted (verified Phase 1); Restic client-side, B2 sees only ciphertext.
+colinade NVMe LUKS-encrypted (installed Phase 1, in progress); Restic client-side, B2 sees only ciphertext.
 
 ### B8.3 Backup scope
 
@@ -868,7 +868,7 @@ RETURNING ts;
 
 ### B8.7 LiteLLM domain-aware routing (per `architecture/07-data-governance-privacy.md` §7.2)
 
-- Locked: LLM calls with `biometric_*`, `bp_readings`, `medication_log` in context stay on local Qwen3-14B; never Anthropic API (§7.2, §7.10).
+- Locked: LLM calls with `biometric_*`, `bp_readings`, `medication_log` in context stay on local Qwen 3.8 Flash (Gideon_AI); never Anthropic API (§7.2, §7.10). If Gideon_AI is unreachable, requests fail closed (queue or error), never cloud fallback.
 - Accepted tradeoff: complex biometric queries get lower quality; that is the privacy floor. No carve-outs.
 - Worker tags `x-data-class: S2` (`S3` medical, B6.2); LiteLLM pre-call hook pins any conversation that touched S2/S3 data to local for the rest of its life. Hook code: messaging playbook M7.4.1.
 

@@ -9,9 +9,9 @@
 ```
 You open Sonarr on your phone (in a hotel)
         ↓
-Phone → Tailscale → Gideon_AI (subnet router exposes LAN)
+Phone → Tailscale → colinade (subnet router exposes LAN)
         ↓
-Caddy on Gideon_AI → Sonarr container
+Caddy on colinade → Sonarr container
         ↓
 Sonarr → Prowlarr (indexers) → SABnzbd
         ↓
@@ -31,9 +31,9 @@ Plex app on phone/TV/browser
         ↓
 plex.tv tells app: server is at <plex-origin-host>:32400 (DNS-only, hostname pending Colin decision)
         ↓
-Direct connection to GT6 → port 32400 forwarded → Gideon_AI Plex
+Direct connection to GT6 → port 32400 forwarded → colinade Plex
         ↓
-Plex serves direct (or transcodes via Radeon 890M VAAPI if needed)
+Plex serves direct (or transcodes via colinade's Radeon 890M VAAPI if needed)
         ↓
 Stream returns over WAN to client
         ↓
@@ -51,9 +51,9 @@ Crowdsec bouncer drops bad IPs at edge
         ↓
 Cloudflare Access checks SSO (email magic link / Google OAuth + FIDO2)
         ↓
-Cloudflare Tunnel egresses to cloudflared on Gideon_AI
+Cloudflare Tunnel egresses to cloudflared on colinade
         ↓
-Caddy on Gideon_AI → Sonarr container
+Caddy on colinade → Sonarr container
         ↓
 Response back through tunnel
 ```
@@ -67,7 +67,7 @@ Tool call hits mcp-arr.thecol.in (Cloudflare Worker)
         ↓
 Worker authenticated via service token in CF-Access-Client-Id header
         ↓
-Worker calls Sonarr API on Gideon_AI (over Cloudflare Tunnel back to homelab)
+Worker calls Sonarr API on colinade (over Cloudflare Tunnel back to homelab)
         ↓
 Response returned to Claude Desktop, surfaced in chat
         ↓
@@ -83,9 +83,9 @@ Tool call hits mcp-receipts.thecol.in (Cloudflare Worker)
         ↓
 Worker validates JWT: receipts:read scope present (auto-granted via Tailnet)
         ↓
-Worker calls Postgres on Gideon_AI, returns rows + x-data-class: S3 header
+Worker calls Postgres on colinade, returns rows + x-data-class: S3 header
         ↓
-LiteLLM router: S3 detected → pin conversation to local Qwen3-14B
+LiteLLM router (colinade): S3 detected → pin conversation to local Qwen 3.8 Flash on Gideon_AI (if Gideon_AI is unreachable: fail closed, queue or error, never cloud)
         ↓
 Response returned via local model — slower, less polished, but row content stayed local
         ↓
@@ -120,7 +120,7 @@ Uptime Kuma webhook → n8n
         ↓
 n8n checks: cost cap OK? cooldown OK? alert storm OK? lockdown flag clear? → proceed
         ↓
-n8n calls Fixer (Qwen3-14B local) with alert + Sonarr logs + past notes
+n8n calls Fixer (Qwen 3.8 Flash, local on Gideon_AI) with alert + Sonarr logs + past notes
         ↓
 Fixer: "DB lock detected. Allowlist action: stop container, remove lock file, restart"
         ↓

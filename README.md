@@ -16,4 +16,4 @@ Homelab/AI build plan. Open only the file you need; `INDEX.md` lists every secti
 - **References:** `` `path/file.md` §N `` points at section N of that file. A bare `§N` means the current file. A slash chain (`§1/§3`) keeps the file of the ref before it.
 - **Section numbers are stable.** Architecture numbers are global: `§7.4` is always in `architecture/07-data-governance-privacy.md`.
 - **Precedence:** `architecture/` wins over everything else. Inside it, the most recent locked decision wins. The DON'T list (`architecture/14-dont-list.md`) beats any leftover mention of a cut tool. On implementation detail the canonical playbook wins, and on identifiers `reference/bom.md` wins.
-- **Data classes:** S1-S4 are defined in `architecture/07-data-governance-privacy.md` §7.1. Never move data across a class boundary without checking §7.2 (routing) and §7.10 (S3 egress).
+- **Data classes:** S1-S4 are defined in `architecture/07-data-governance-privacy.md` §7.1. Never move data across a class boundary without checking `architecture/07-data-governance-privacy.md` §7.2 (routing) and `architecture/07-data-governance-privacy.md` §7.10 (S3 egress).

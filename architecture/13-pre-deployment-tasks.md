@@ -4,7 +4,7 @@
 
 ## 13. Pre-deployment task list
 
-Order: `architecture/02-network.md` §2 AT&T config -> Phase 1 account batch + identity ceremony (phone/Mac, any two weekend slots) -> at Gideon_AI: Debian 13 (Trixie) + LUKS per `build/phase1-install-runbook.md`, `sudo bash gideon-phase0-setup.sh` (early requirements + XFCE/VNC), BIOS (auto-power-on, WoL), build-kit install -> Phase 1 proper.
+Order: `architecture/02-network.md` §2 AT&T config -> Phase 1 account batch + identity ceremony (phone/Mac, any two weekend slots) -> at colinade: Debian 13 (Trixie) + LUKS per `build/phase1-install-runbook.md`, `sudo bash gideon-phase0-setup.sh` (early requirements + XFCE/VNC), BIOS (auto-power-on, WoL), build-kit install -> Phase 1 proper. Status 2026-11-28: Debian + LUKS, phase0 script, Tailscale + key-only SSH and build kit are done on colinade; the account batch and identity ceremony below are UNVERIFIED (owner unsure) and must be audited and confirmed before Phase 1 closes.
 
 ### Network prep (do FIRST, before hardware deployment)
 
@@ -12,7 +12,7 @@ Run `architecture/02-network.md` §2 Pre-deployment AT&T config (all 7 steps) fi
 
 ### Account setup (do anytime)
 
-Phase 1 batch — Cowork drives the forms, Colin types cards + 2FA (orchestration Pattern B).
+Phase 1 batch (UNVERIFIED: audit which are done) — Cowork drives the forms, Colin types cards + 2FA (orchestration Pattern B).
 
 1. Newshosting subscription
 1. NZBgeek $20 lifetime
@@ -36,6 +36,8 @@ Phase 1 batch — Cowork drives the forms, Colin types cards + 2FA (orchestratio
 
 ### Authy + identity setup (do BEFORE Phase 1 — this is the new identity perimeter, no hardware key)
 
+UNVERIFIED (owner unsure whether done); audit and confirm before Phase 1 closes.
+
 1. **Authy install on Pixel**, unique 40-char random backup password; print it
 1. **Authy Multi-Device disabled** (Settings → Multi-device → Off)
 1. **Backup phone seeded** (older Pixel, home, charged but offline) with same Authy account
@@ -54,6 +56,15 @@ Phase 1 batch — Cowork drives the forms, Colin types cards + 2FA (orchestratio
 ### When coliNAS arrives
 
 1. 4-6 day badblocks burn-in on all 4 drives in parallel before adding to array (Claude runs script; you insert/confirm) — done: extended SMART + badblocks clean on all four Exos X20, defect counters zero (`reference/bom.md` §2)
+
+### When Gideon_AI (BOSGAME M5 Max) arrives
+
+Pre-ordered, not shipped (ship date TBD). Full spec and role: `architecture/03b-gideon-ai-stack.md` §3b.
+
+1. Rename the colinade host (currently `gideon-ai`) -> `colinade` (OS hostname and Tailscale machine name) BEFORE the M5 Max joins as `gideon-ai`
+1. Pick and install the OS (open question: Debian 13 first verifies kernel/ROCm support for unified-memory GPU allocation); install runbook not written yet
+1. Plug into the LAN (dual 10GbE, links at switch speed until upgrade) and add to the UPS outlet plan (up to 120 W), `architecture/08-system-health-power-observability.md` §8
+1. Confirm the price actually paid (list US$6,199)
 
 ### Travel kit (do once, refresh per trip)
 

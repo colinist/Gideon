@@ -1,11 +1,12 @@
-# Gideon architecture — 3. Software stack — Gideon_AI (Minisforum AI X1 Pro-370)
+# Gideon architecture — 3. Software stack — colinade (Minisforum AI X1 Pro-370, services backbone)
 
 *Part of `architecture/` (the Gideon source of truth, split by section; section numbers are global). Status, priorities and the phase model: `architecture/00-overview-and-phases.md`.*
 
-## 3. Software stack — Gideon_AI (Minisforum AI X1 Pro-370)
+## 3. Software stack — colinade (Minisforum AI X1 Pro-370, services backbone)
 
 Hardware: Ryzen AI 9 HX 370 (80 TOPS combined NPU+CPU+GPU), 64GB DDR5-5600 SODIMM (upgradable to 128GB), 3 M.2 slots (expandable to 12TB), dual 2.5GbE, USB4×2, OCuLink, BT 5.4. IDs: `reference/bom.md` §1.
-Role: always-on backbone — user-facing services, *arr automation, small-model inference + repair agent, DNS, repair orchestration.
+Hostname `colinade` (formerly called Gideon_AI; owner decision 2026-11-28). Role: always-on services backbone — everything that is NOT model inference: user-facing services, *arr automation, DNS, repair orchestration, LiteLLM routing/policy gate, Open WebUI, mem0, MCP wrappers, monitoring, build kit / `claude` user, backups, lockdown. All model inference runs on Gideon_AI (M5 Max): `architecture/03b-gideon-ai-stack.md` §3b (interim before delivery: see its Interim section).
+Build state (Phase 1 in progress, 2026-11-28): Debian 13 Trixie + LUKS installed; `gideon-phase0-setup.sh` run; Tailscale joined; key-only SSH working; build kit installed (`install-claude-build-kit.sh`). Pending: rename host `gideon-ai` -> `colinade` (OS hostname + Tailscale machine name) BEFORE the M5 Max joins as `gideon-ai`.
 
 ### Operating system + base
 - Debian 13 (Trixie, kernel 6.12) — required: HX 370 / Radeon 890M / MediaTek WiFi 7 need 6.12; Bookworm 6.1 lacks support. Server install, no physical GUI. Install: `build/phase1-install-runbook.md` + `gideon-phase0-setup.sh`.
@@ -26,7 +27,7 @@ Role: always-on backbone — user-facing services, *arr automation, small-model 
 - Caddy — internal proxy for `*.local.thecol.in` (Caddy vs Traefik still soft; Caddy is the lean pick); auto-cert via Cloudflare DNS-01.
 
 ### Power management
-- apcupsd monitors APC BR1500MS2 via USB; wakeonlan for Gideon_Beast. Shutdown sequence: `architecture/04-colinas-stack.md` §4 Power management; outlets: `architecture/08-system-health-power-observability.md` §8.
+- apcupsd on colinade monitors APC BR1500MS2 via USB; wakeonlan for Gideon_Beast. Gideon_AI (M5 Max, up to 120 W) joins the UPS outlet plan: `architecture/08-system-health-power-observability.md` §8; `architecture/03b-gideon-ai-stack.md` §3b. Shutdown sequence: `architecture/04-colinas-stack.md` §4 Power management; outlets: `architecture/08-system-health-power-observability.md` §8.
 
 ### Media stack
 - Plex Media Server — native install (NOT Docker); VAAPI transcoding on Radeon 890M; Plex Pass lifetime.
@@ -53,7 +54,7 @@ Role: always-on backbone — user-facing services, *arr automation, small-model 
 ### 4K library curation (locked May 2026 — Movies only, TV is unified 1080p)
 Three layered methods populate `Movies 4K` (all land in `Movies-4K`, Wizarr-invisible to friends):
 1. Overseerr 4K toggle (primary) — request + flip toggle -> Radarr-4K (~3s per movie).
-1. AI curation via n8n + Qwen3-14B (Phase 8, optional; after AI brain + Tautulli history live) — nightly: Tautulli movies watched past 90 days at 1080p; Qwen3-14B scores genre, director, visual reputation (action/sci-fi/cinematography lean YES; dialogue-heavy dramas lean NO), mem0 rewatch history, IMDB/TMDB specs (HDR? Atmos?); 5 ranked candidates/week.
+1. AI curation via n8n + Qwen 3.8 Flash (Phase 8, optional; after AI brain + Tautulli history live) — nightly: Tautulli movies watched past 90 days at 1080p; Qwen 3.8 Flash (Gideon_AI) scores genre, director, visual reputation (action/sci-fi/cinematography lean YES; dialogue-heavy dramas lean NO), mem0 rewatch history, IMDB/TMDB specs (HDR? Atmos?); 5 ranked candidates/week.
    - Default: suggest, don't auto-fetch — ntfy `gideon-approvals` with 5 candidates, tap-to-approve each.
    - Graduation (after 4 weeks of accurate suggestions): auto-fetch up to 3/week; weekly storage cap 200GB.
 1. Manual queue via Obsidian — `4k-wishlist.md`; n8n watches file, looks up TMDB ID, requests via Radarr-4K API.
@@ -115,7 +116,7 @@ Shared:
 - Mylar3 (comics), Kavita (comics + ebook reader), Calibre + calibre-web (ebooks).
 
 ### Auto-transcoding
-- Tdarr Server (Docker) on Gideon_AI; Tdarr Node on Gideon_Beast (NVENC) and Gideon_AI (iGPU).
+- Tdarr Server (Docker) on colinade; Tdarr Node on Gideon_Beast (NVENC) and colinade (iGPU).
 - HEVC on 1080p library (RTX 3080 has no AV1 hardware encode; 50TB → ~25TB target via HEVC, not AV1): TV `/mnt/storage/media/TV/` and 1080p Movies `/mnt/storage/media/Movies/`.
 - Hard exclusion: `/mnt/storage/media/Movies-4K/**` — Tdarr never touches the 4K library (excluded in Tdarr library config).
 
@@ -123,24 +124,24 @@ Shared:
 - Tube Archivist — locked. Pinchflat — alternative if TA too heavy. Strict per-channel retention to avoid runaway disk.
 
 ### AI brain — local inference (Docker)
-- Ollama — runtime. Always-on on Gideon_AI CPU/iGPU: bge-m3 embeddings (always local), Qwen3-14B Q4 (~9GB) for Fixer agent + routine inference. Larger models on Gideon_Beast RTX 3080 via networked Ollama when awake.
+Inference (Ollama, models, embeddings, Whisper, VLM) runs on Gideon_AI: `architecture/03b-gideon-ai-stack.md` §3b. colinade hosts the gate and front ends below.
 - Open WebUI — chat + RAG + doc upload. AnythingLLM — NotebookLM-style RAG. mem0 — persistent memory (retention per `architecture/07-data-governance-privacy.md` §7).
-- LiteLLM — routes local Ollama vs Anthropic API (Sonnet 4.6 / Haiku 4.5), domain-aware rules per `architecture/07-data-governance-privacy.md` §7.2.
+- LiteLLM — routes local Gideon_AI inference endpoints (over LAN/tailnet) vs Anthropic API (Sonnet 4.6 / Haiku 4.5), domain-aware rules per `architecture/07-data-governance-privacy.md` §7.2. Gideon_AI unreachable -> S2/S3 fail closed (queue or error, never cloud). Gemini stays cut from all routing (software-development use only on the Mac mini: `architecture/03c-software-factory.md` §3c).
+
+### AckTalk hub (agent-to-agent messaging)
+- AckTalk hub (owner's own project, repo `~/Github/AckTalk`) runs on colinade (default host; open question `architecture/15-open-questions.md` §15). LAN hub for concurrent agent sessions on different machines: hooks check mail at every tool boundary, no idle with unread urgent mail, parked agents escalate to the owner. Seats: Claude Code, Codex, local Qwen (Gideon_AI), Mac mini factory sessions (`architecture/03c-software-factory.md` §3c). Used IN ADDITION TO LiteLLM, not instead.
+- Two-lane model: `architecture/06-cross-machine-systems.md` §6. Data rule (cloud seats never receive S1-S3; enforcement designed before lane 2 carries Gideon data): `architecture/07-data-governance-privacy.md` §7.2.
 
 ### Web search subsystem (SearXNG)
-*Phase 2 scope (May 2026).* Qwen3-14B has a fixed cutoff; local lookups also save Claude tokens.
+*Phase 2 scope (May 2026).* Local models have a fixed cutoff; local lookups also save Claude tokens.
 - SearXNG (Docker) — self-hosted metasearch (Google/Bing/DuckDuckGo/Brave etc.); no API keys, per-query cost, or tracking. Backend for Open WebUI native web search (config toggle) and mcp-searxng (agentic flows + Claude Code).
 - Gotcha: scraped engines rate-limit/block (Google throttles; thin/empty results) — enable many engines. Optional fallback Brave Search API: free tier killed Feb 2026; now $5/month credits (~1000 queries), card required; only if SearXNG insufficient (queries carry no personal data).
 - Ceiling: good for simple lookups (hours, prices, release dates, weather, scores); weak at multi-source synthesis; no replacement for cloud routing on hard reasoning.
-- LiteLLM rule (Phase 2): current-info query + low complexity -> local Qwen + SearXNG, not Claude.
+- LiteLLM rule (Phase 2): current-info query + low complexity -> local Qwen 3.8 Flash (Gideon_AI) + SearXNG, not Claude.
 - Governance: queries not classified personal data (no S3); standard service governance (CF Access / Tailnet, monitored per `architecture/07-data-governance-privacy.md` §7.12); no per-call grant. Build ~2-3h.
 
 ### Vision-language model (VLM) — Phase 2 STRETCH goal
-*Locked May 2026. Build only if core Phase 2 lands with time to spare, else slips to Phase 3.* Adds VQA (Qwen3-14B is text-only); distinct from OCR (Paperless-ngx + OCRmyPDF) and Immich CLIP search.
-- Model: Qwen-VL 7B class (Qwen3-VL or Qwen2.5-VL); fallback Llama 3.2 Vision 11B.
-- Where: Gideon_AI APU runs 7B slowly (basic always-on use); Gideon_Beast RTX 3080 runs 7B-11B fast, on-demand only (wake + `architecture/05-gideon-beast-stack.md` §5.7 preemption). Basic -> APU; heavy -> Beast when awake. LiteLLM routes image-bearing queries to the VLM endpoint.
-- Ceiling: decent at describe/classify/read-sign/basic VQA; will NOT match Claude on subtle visual reasoning. Required backend for nutrition Path D dish-photo logging (`architecture/06-cross-machine-systems.md` §6.6). Without it, image-bearing S2/S3 content is not analyzed (nutrition Path D uses the manual form); images never go to Anthropic.
-- Build ~2-3h (model pull + Ollama config + LiteLLM rule).
+VLM serving moved to Gideon_AI: `architecture/03b-gideon-ai-stack.md` §3b (Models). LiteLLM (colinade) routes image-bearing queries to the VLM endpoint.
 
 ### Productivity (Docker)
 See "Productivity (consolidated)" below.
@@ -154,7 +155,7 @@ See "Productivity (consolidated)" below.
 |Okular|Flatpak, XFCE + GNOME|Reader/annotator, forms, signing|
 |Evince|Flatpak, GNOME (Gideon_Beast default)|Lightweight viewing|
 |Xournal++|Flatpak, both|Hand/stylus annotation|
-|OCRmyPDF|CLI, Gideon_AI (Paperless uses internally)|One-off OCR|
+|OCRmyPDF|CLI, colinade (Paperless uses internally)|One-off OCR|
 |pdftk / poppler-utils|CLI, both|Split/merge/extract pages|
 
 Workflow: sensitive docs (tax, medical, IDs, contracts) -> Paperless watch folder -> OCR -> tagged -> B2 backup; one-off -> Stirling-PDF; read/annotate -> Okular or Xournal++; scripted batch -> OCRmyPDF + pdftk.
@@ -163,8 +164,8 @@ Workflow: sensitive docs (tax, medical, IDs, contracts) -> Paperless watch folde
 
 |Tool|Where|Role|
 |---|---|---|
-|LibreOffice|Flatpak, Gideon_AI + Gideon_Beast|Primary suite; opens .docx/.xlsx/.pptx faithfully|
-|OnlyOffice Document Server|Docker, Gideon_AI (deferred)|Browser collaborative editing (Seafile/Nextcloud); only if needed|
+|LibreOffice|Flatpak, colinade + Gideon_Beast|Primary suite; opens .docx/.xlsx/.pptx faithfully|
+|OnlyOffice Document Server|Docker, colinade (deferred)|Browser collaborative editing (Seafile/Nextcloud); only if needed|
 |OnlyOffice Desktop Editors|Optional Flatpak|Better .docx fidelity; if exchanging with MS Office users|
 
 ### Smart home (Docker)
@@ -172,7 +173,7 @@ Workflow: sensitive docs (tax, medical, IDs, contracts) -> Paperless watch folde
 - Native HA MCP server (built-in 2025.2+) for runtime control + homeassistant-ai/ha-mcp for build-time config-as-code (run BOTH; complementary).
 
 ### Voice
-- Google Home -> HA Assist -> AI brain via webhook (existing hardware). Self-hosted Whisper/Piper deferred indefinitely (Whisper used on Gideon_Beast for voice-note transcription per messaging playbook).
+- Google Home -> HA Assist -> AI brain via webhook (existing hardware). Self-hosted Whisper/Piper deferred indefinitely (Whisper used on Gideon_AI for voice-note transcription per messaging playbook: `architecture/03b-gideon-ai-stack.md` §3b).
 
 ### 3D printing support
 - Spoolman — filament inventory. OctoEverywhere — remote print monitoring (cloud-assisted; Bambu LAN mode keeps printer local-only).
@@ -187,7 +188,7 @@ Workflow: sensitive docs (tax, medical, IDs, contracts) -> Paperless watch folde
 
 ### Security
 - Crowdsec (Docker) — reputation blocking in front of CF-exposed services; Cloudflare Workers Bouncer drops bad IPs at CF edge before Access OAuth.
-- Falco 0.43+ (Docker, eBPF, no kernel headers) on Gideon_AI + Gideon_Beast — default + custom rules: shell-spawn-in-container, sensitive-file-read, privileged-container creation, suspicious .pth writes (TeamPCP-style persistence), MCP wrapper scope violations; falcosidekick -> ntfy three-tier.
+- Falco 0.43+ (Docker, eBPF, no kernel headers) on colinade + Gideon_Beast — default + custom rules: shell-spawn-in-container, sensitive-file-read, privileged-container creation, suspicious .pth writes (TeamPCP-style persistence), MCP wrapper scope violations; falcosidekick -> ntfy three-tier.
 - Syft — nightly CycloneDX SBOMs per Compose stack, pushed to Forgejo. Grype — CVE scan against SBOMs.
 - OSV-Scanner (Google, signed releases) — `requirements.lock` scanning (esp. LiteLLM, mautrix); replaces Trivy as primary pending trust recovery (TeamPCP compromise of `aquasecurity/trivy` GitHub Actions, March 2026).
 - Cosign — verify signed images on pull via Compose pre-pull hook (Plex, Jellyfin, Immich, Vaultwarden, Caddy, mautrix bridges sign as of 2026).
@@ -196,21 +197,21 @@ Workflow: sensitive docs (tax, medical, IDs, contracts) -> Paperless watch folde
 
 ### Monitoring + observability (Docker)
 - Homepage (gethomepage.dev) at `home.thecol.in` — YAML-config, single observability surface.
-- Uptime Kuma — availability, admin UI at `status.thecol.in` (Cloudflare Access base scope; the only public status page is `plex-status.thecol.in`, `architecture/06-cross-machine-systems.md` §6.2). Beszel — CPU/RAM/disk, all 3 machines via agents. Scrutiny — S.M.A.R.T. (coliNAS drives, Beast NVMes). Loki + Grafana Alloy (log shipper; replaces Promtail) — central logs. Dozzle — Docker logs.
+- Uptime Kuma — availability, admin UI at `status.thecol.in` (Cloudflare Access base scope; the only public status page is `plex-status.thecol.in`, `architecture/06-cross-machine-systems.md` §6.2). Beszel — CPU/RAM/disk, all fleet machines via agents (colinade, Gideon_AI, Gideon_Beast, coliNAS). Scrutiny — S.M.A.R.T. (coliNAS drives, Beast NVMes). Loki + Grafana Alloy (log shipper; replaces Promtail) — central logs. Dozzle — Docker logs.
 - ntfy (self-hosted at ntfy.thecol.in; not the public ntfy.sh) — three alert tiers mapped onto the four `architecture/06-cross-machine-systems.md` §6.1 topics:
-  - Tier 1 (critical, wake-me-up): drive SMART pre-fail, RAID degraded, FS >95% (any filesystem) or >90% still full after the `architecture/06-cross-machine-systems.md` §6.2 disk-fill autoclean, Gideon_AI offline, Plex/Jellyfin completely down, Falco CRITICAL -> ntfy with sound (Discord fallback only if ntfy undelivered; non-S2/S3 content only)
+  - Tier 1 (critical, wake-me-up): drive SMART pre-fail, RAID degraded, FS >95% (any filesystem) or >90% still full after the `architecture/06-cross-machine-systems.md` §6.2 disk-fill autoclean, colinade offline, Gideon_AI offline, Plex/Jellyfin completely down, Falco CRITICAL -> ntfy with sound (Discord fallback only if ntfy undelivered; non-S2/S3 content only)
   - Tier 2 (important, hours): container restart loop, disk >85%, backup failed, cert <14d, VPN disconnected on download containers, Falco WARNING -> `gideon-alerts` (sound + push per `architecture/06-cross-machine-systems.md` §6.1; respond within hours) + persistent Uptime Kuma indicator
   - Tier 3 (FYI, weekly digest): container update available, SMART attribute changed, routine backup ok, slow trends, retention purges, MCP scope grants -> `gideon-digest` weekly roll-up (Sunday 07:00, silent)
-- Langfuse (Docker) at `langfuse.thecol.in` — LLM tracing/eval, self-hosted Postgres; instruments Reviewer (Haiku) + Fixer (Qwen3-14B) + LiteLLM proxy (explains why Reviewer approved a Tier B action). ClickHouse-acquired Jan 2026, mature. S2/S3-tainted calls: trace metadata only (no prompt/response body); trace DB class S2 (local-only, never S4).
+- Langfuse (Docker) at `langfuse.thecol.in` — LLM tracing/eval, self-hosted Postgres; instruments Reviewer (Haiku) + Fixer (Qwen 3.8 Flash) + LiteLLM proxy (explains why Reviewer approved a Tier B action). ClickHouse-acquired Jan 2026, mature. S2/S3-tainted calls: trace metadata only (no prompt/response body); trace DB class S2 (local-only, never S4).
 
 ### Productivity (consolidated — supersedes Linkding/Readeck/ArchiveBox/Mealie-secondary)
 - Vaultwarden — Bitwarden-compatible; deploy early. NEVER exposed via MCP (locked, non-negotiable). Passkey provider for FIDO2/WebAuthn (`architecture/07-data-governance-privacy.md` §7.5).
 - Obsidian LiveSync + CouchDB — vault sync; also stores AI memory + repair-agent notes.
 - Mealie — recipes (locked; Tandoor not added); highest-accuracy `architecture/06-cross-machine-systems.md` §6.6 nutrition input (cook-time logging pulls per-serving nutrition).
-- Karakeep (Docker) at `karakeep.thecol.in` — replaces Linkding + Readeck + ArchiveBox; AI tagging via local Qwen3-14B embeddings; AGPL, Next.js + Postgres + Meilisearch; full-text search; JSON export.
+- Karakeep (Docker) at `karakeep.thecol.in` — replaces Linkding + Readeck + ArchiveBox; AI tagging via local models on Gideon_AI (Qwen 3.8 Flash; bge-m3 embeddings); AGPL, Next.js + Postgres + Meilisearch; full-text search; JSON export.
 - Miniflux — RSS (kept; Karakeep doesn't replace RSS UX). Paperless-ngx — OCR archive (tax/medical/IDs/legal/journal); primary PDF intake.
 - Seafile — private cloud (supplements Google Drive). Syncthing (Docker) — p2p sync (Obsidian backup mirror to phone, Pixel photo intake before Immich). Immich — photos (tool locked; Ente/PhotoStructure not added; deployment timing open per the Photo strategy row in `architecture/15-open-questions.md` §15; Google Photos stays primary).
-- AI organizer — watches `Seafile Inbox/`, local Qwen3-14B routes files (Seafile Inbox can hold S3 documents; Anthropic never sees file contents).
+- AI organizer — watches `Seafile Inbox/`, local Qwen 3.8 Flash (Gideon_AI) routes files (Seafile Inbox can hold S3 documents; Anthropic never sees file contents).
 - Radicale (Docker) at `caldav.thecol.in` — CalDAV/CardDAV, ~50MB Python; syncs alongside Google Calendar via DAVx5 on Pixel; primary if leaving Google. Foundation for planned `mcp-calendar` (S2) and Phase 6 contacts table (homelab `contacts` table is the CRM — Monica cut May 2026, `architecture/15-open-questions.md` §15).
 - ActivityWatch cut May 2026: fragmented per-device data, dubious value (`architecture/15-open-questions.md` §15).
 
@@ -221,7 +222,7 @@ Workflow: sensitive docs (tax, medical, IDs, contracts) -> Paperless watch folde
 - Postfix (Docker, null-client relay) — n8n / *arr / system notifications to Google Workspace SMTP; one virtual user per service (`n8n@`, `arr@`, `system@`), avoiding SMTP credential sprawl in Vaultwarden.
 
 ### Voice
-See Voice above (Wyoming Whisper/Piper cut May 2026, `architecture/15-open-questions.md` §15: Google Home → HA Assist covers in-home voice; self-hosted stack was a never-happening "offline alternative"). Whisper-large-v3 voice-note transcription (Gideon_Beast, messaging playbook) stays in scope; cut applies only to HA voice-assistant path.
+See Voice above (Wyoming Whisper/Piper cut May 2026, `architecture/15-open-questions.md` §15: Google Home → HA Assist covers in-home voice; self-hosted stack was a never-happening "offline alternative"). Whisper-large-v3 voice-note transcription (Gideon_AI, messaging playbook) stays in scope; cut applies only to HA voice-assistant path.
 
 ### Backup
 - Restic → Backblaze B2 (encrypted, dedup, point-in-time); replaces rclone/Duplicacy (locked). autorestic schedules Restic.
@@ -230,14 +231,14 @@ See Voice above (Wyoming Whisper/Piper cut May 2026, `architecture/15-open-quest
 - Restic key + Kopia key + Authy backup password + Vaultwarden master + n8n encryption key -> single recovery bundle, Shamir 2-of-3 per `architecture/07-data-governance-privacy.md` §7.5.
 - Restore drills: weekly random-file (systemd timer); quarterly full-tree; yearly cold restore from paper Shamir (cadence defined here).
 
-### Remote desktop layer (three methods, all on Gideon_AI)
+### Remote desktop layer (three methods, all on colinade)
 Base: XFCE (~300MB idle), no display manager (XFCE launched by vncserver@1.service for the install ADMIN_USER), TigerVNC on display `:1` (port 5901, localhost-bound). All three can run simultaneously; three because access contexts differ (client app vs tailnet-only vs browser-only).
 
 |Method|Client / device|Port / path|Use case|
 |---|---|---|---|
-|1. RustDesk (daily driver)|RustDesk client on Gideon_AI + Mac (M1 personal, M4 work where allowed), iPhone, Android, Windows, Linux|Self-hosted Docker relay on Gideon_AI; hbbs 21115, 21116 (tcp+udp), 21118; hbbr 21117, 21119 (Tailscale/LAN only; no GT6 forward); `remote.thecol.in` (CF Tunnel for rendezvous; relay direct via Tailscale/LAN)|Best WAN performance; audio, clipboard, file transfer; zero data leaves your domain. Relay dies -> Method 2|
-|2. Tailscale + VNC (no-install fallback)|macOS Finder → Connect to Server → `vnc://localhost:5901 (after `ssh -L 5901:localhost:5901 <admin>@gideon-ai`)`; iOS Jump Desktop / RealVNC Viewer; Linux Remmina / TigerVNC viewer|TigerVNC bound to localhost only (-localhost yes), reached via SSH tunnel over Tailscale (not LAN, not public)|When RustDesk broken/uninstallable; native Mac Screen Sharing. Slower over WAN, no audio, basic clipboard, no file transfer. Tailscale down -> Method 3|
-|3. KasmVNC (browser-only)|Any browser|Docker on Gideon_AI, `desktop.thecol.in` behind Cloudflare Access (SSO + TOTP: email magic link / Google OAuth)|Work laptop (no installs beyond Claude Desktop/Code), hotel kiosks, friend's machines. Worst performance; dies if CF Tunnel down|
+|1. RustDesk (daily driver)|RustDesk client on colinade + Mac (M1 personal, M4 work where allowed), iPhone, Android, Windows, Linux|Self-hosted Docker relay on colinade; hbbs 21115, 21116 (tcp+udp), 21118; hbbr 21117, 21119 (Tailscale/LAN only; no GT6 forward); `remote.thecol.in` (CF Tunnel for rendezvous; relay direct via Tailscale/LAN)|Best WAN performance; audio, clipboard, file transfer; zero data leaves your domain. Relay dies -> Method 2|
+|2. Tailscale + VNC (no-install fallback)|macOS Finder → Connect to Server → first `ssh -L 5901:localhost:5901 <admin>@colinade`, then `vnc://localhost:5901`; iOS Jump Desktop / RealVNC Viewer; Linux Remmina / TigerVNC viewer|TigerVNC bound to localhost only (-localhost yes), reached via SSH tunnel over Tailscale (not LAN, not public)|When RustDesk broken/uninstallable; native Mac Screen Sharing. Slower over WAN, no audio, basic clipboard, no file transfer. Tailscale down -> Method 3|
+|3. KasmVNC (browser-only)|Any browser|Docker on colinade, `desktop.thecol.in` behind Cloudflare Access (SSO + TOTP: email magic link / Google OAuth)|Work laptop (no installs beyond Claude Desktop/Code), hotel kiosks, friend's machines. Worst performance; dies if CF Tunnel down|
 
 XFCE apps: Bambu Studio (Flatpak, headless slicing without Mac), OrcaSlicer (Flatpak), Firefox, VS Code, Thunar, htop / btop / glances, all `architecture/05-gideon-beast-stack.md` §5b user-specified apps, standard XFCE utilities.
 

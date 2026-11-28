@@ -4,7 +4,7 @@
 
 ## 7. Data governance and privacy policy
 
-Purpose: stop sensitive Postgres rows reaching cloud LLMs via LiteLLM, even with Vaultwarden fenced off and bge-m3 embeddings local. Referenced by receipt, messaging, biometrics, nutrition playbooks.
+Purpose: stop sensitive Postgres rows reaching cloud LLMs via LiteLLM (lane 1) or AckTalk (lane 2), even with Vaultwarden fenced off and bge-m3 embeddings local. Referenced by receipt, messaging, biometrics, nutrition playbooks.
 
 ### 7.1 Sensitive data domain classification
 
@@ -19,18 +19,23 @@ Every Postgres table and Paperless-ngx tag has one class:
 |**S4-reserved — restricted-model zone**|`Vault/AI-Shared/` Obsidian subtree. **Empty / dormant.**|Gideon-internal only; NOT cloud-eligible|Base scope|User-managed; no auto-purge|
 
 - In doubt, classify higher; demotion needs explicit edit here.
-- Per-model access (locked May 2026): each model is its own access-control subject with enumerated data. Local Qwen3-14B: S2/S3/S4 + S4-reserved. Anthropic: S4 only (no S2/S3/S4-reserved); grant revisable.
+- Per-model access (locked May 2026): each model is its own access-control subject with enumerated data. Local Qwen 3.8 Flash (Gideon_AI): S2/S3/S4 + S4-reserved. Anthropic: S4 only (no S2/S3/S4-reserved); grant revisable. Mac mini software factory (`architecture/03c-software-factory.md` §3c; Inkling + dev-side Claude/Codex/Gemini/Copilot): code, configs and S4 only, never S1-S3 (owner decision 2026-11-28).
 - S4-reserved: dormant after Gemini cut (§7.2); no model reads/writes `Vault/AI-Shared/` today. Third model: define access first, then copy curated subset in. `mcp-obsidian-shared` wrapper **not built** (unreachable MCP = attack surface) until then.
 
 ### 7.2 LiteLLM domain-aware routing policy
 
-Two active lanes; third structurally provisioned, unoccupied (config extensible, no model-specific code):
-- **Local Ollama (Qwen3-14B)**: always eligible; mandatory for S2/S3-tainted conversations; reaches all classes incl. S4-reserved.
+Two active routing targets; third structurally provisioned, unoccupied (config extensible, no model-specific code):
+- **Local inference (Qwen 3.8 Flash on Gideon_AI, `architecture/03b-gideon-ai-stack.md` §3b; LiteLLM on colinade routes to it over LAN/tailnet)**: always eligible; mandatory for S2/S3-tainted conversations; reaches all classes incl. S4-reserved.
 - **Anthropic API (Sonnet 4.6 / Haiku 4.5)**: **S4 only**; blocked if conversation touched S2, S3, or S4-reserved.
-- **Gemini: cut May 17 2026 — do not re-add** (only use was browser-tab shopping research; removes a Google data path, API key, quota). Routing a model is cheap; scoped data access is expensive; keep bar high.
+- **Gemini: cut May 17 2026 — do not re-add to Gideon routing** (only use was browser-tab shopping research; removes a Google data path, API key, quota). Routing a model is cheap; scoped data access is expensive; keep bar high. Gemini is allowed for software development on the Mac mini only (`architecture/03c-software-factory.md` §3c): not part of the Gideon build, no Gideon data routing (owner decision 2026-11-28).
+
+AckTalk lane 2 (owner decision 2026-11-28; used in addition to LiteLLM, not a replacement): lane 1 = LiteLLM + API keys (programmatic, high-frequency calls); lane 2 = AckTalk + subscription-backed agent seats (Claude Code, Codex; build/engineering sessions; Inkling/Gemini/Copilot on the Mac mini for software dev only). Local Qwen serves both lanes; S2/S3 work stays local in either.
+- **Same class rules**: cloud seats on lane 2 get S4 only (plus code in the Mac mini factory, `architecture/03c-software-factory.md` §3c). Never S1-S3, never S4-reserved.
+- **REQUIREMENT**: AckTalk messages and rooms addressed to cloud seats must never carry S1-S3 content. Enforcement (LiteLLM's equivalent gate for lane 2) must be designed before lane 2 carries any Gideon data; routing rule and enforcement are open in `architecture/15-open-questions.md` §15.
+- **Subscription-account training/retention settings must be verified** (consumer-plan terms differ from API terms); open in `architecture/15-open-questions.md` §15.
 
 Locked rules:
-1. **S2/S3 stays local** (Qwen3-14B on Gideon_AI, or Gideon_Beast's 14B-class when awake); never escalates to Anthropic.
+1. **S2/S3 stays local** (Qwen 3.8 Flash on Gideon_AI); never escalates to Anthropic. If Gideon_AI is unreachable, S2/S3 requests fail closed (queue or error), never fall back to cloud (owner decision 2026-11-28). Interim before the M5 Max arrives: colinade may run Ollama + Qwen3-14B as a stopgap (open question, `architecture/15-open-questions.md` §15).
 1. **Anthropic sees S4 only**: `pre_call_hook` rejects with HTTP 403 (`anthropic_blocked_restricted_context`) if any prior tool result carries `x-data-class` of `S2`, `S3`, or `S4-reserved`.
 1. **S4-reserved off-limits to all current routing**; a third model's access definition replaces this.
 
@@ -40,9 +45,9 @@ Implementation:
 - Log each routing decision to `mcp_audit` (timestamp, conversation ID, tool calls, data class, model, why).
 - Hard fail (403) on manual context-passing bypass.
 - Self-healing Reviewer (Haiku 4.5): S4 only (alerts, logs, past notes); may use Anthropic; never touches S2/S3.
-- Example: "Cross-reference that espresso machine against my recent kitchen receipts" -> S3 taint, Anthropic blocked, routes to Qwen3-14B locally.
-- Example: "Summarize my Sarah Chen WhatsApp thread" (S2) -> Qwen3-14B locally; slower, less polished, no row content leaves the homelab.
-- Accepted: lower quality on sensitive queries (Qwen3-14B vs Sonnet) over exfiltration.
+- Example: "Cross-reference that espresso machine against my recent kitchen receipts" -> S3 taint, Anthropic blocked, routes to Qwen 3.8 Flash locally.
+- Example: "Summarize my Sarah Chen WhatsApp thread" (S2) -> Qwen 3.8 Flash locally; slower, less polished, no row content leaves the homelab.
+- Accepted: lower quality on sensitive queries (Qwen 3.8 Flash vs Sonnet) over exfiltration.
 
 ### 7.3 Sensitive scope matrix
 
@@ -107,7 +112,7 @@ Every S2/S3 table has a TTL; rows past it auto-purge unless tagged `keep`. **TTL
 
 ### 7.5 The colin@thecol.in identity is the perimeter
 
-Everything assumes `colin@thecol.in` is uncompromised (Tailnet, CF Access SSO, scope upgrades, MCP auth, Postgres creds in Vaultwarden key off it); else attacker gets S1-S4 in one query. Ceremony steps: `architecture/13-pre-deployment-tasks.md` §13; this is design.
+Everything assumes `colin@thecol.in` is uncompromised (Tailnet, CF Access SSO, scope upgrades, MCP auth, Postgres creds in Vaultwarden key off it); else attacker gets S1-S4 in one query. Ceremony steps: `architecture/13-pre-deployment-tasks.md` §13; this is design. Phase-1 vendor signups and the identity ceremony (Authy, Vaultwarden master, recovery codes, Shamir split, registrar lock/DNSSEC, Advanced Protection) are UNVERIFIED as of 2026-11-28: audit and confirm before Phase 1 closes.
 
 **Auth model (locked May 2026, no hardware token, software-only):**
 1. **Vaultwarden as passkey provider** (FIDO2/WebAuthn; Vaultwarden 2024.6+; Bitwarden extension on M1 Mac, mobile on Pixel): passkeys, not TOTP, wherever supported (Google, Cloudflare, GitHub, Microsoft, AWS, Anthropic Console, etc.); most important hardening choice.
@@ -121,7 +126,7 @@ Everything assumes `colin@thecol.in` is uncompromised (Tailnet, CF Access SSO, s
 - Registrar transfer lock at the current registrar (Google Workspace/GoDaddy; re-apply after the `architecture/15-open-questions.md` §15 migration), DNSSEC (signing in Cloudflare DNS, DS record at registrar), CAA pinning Let's Encrypt to your account ID (`accounturi=`).
 - CF account-level FIDO2 via Vaultwarden passkey; CF Audit Logs to R2 with object lock; CF Access session expiry 12h sensitive scopes, 7d base.
 - Personal phone Tailscale app uses biometric unlock.
-- **Tailnet Lock enabled** (signing nodes Gideon_AI + Gideon_Beast; disablement secrets printed, Shamir-split with bundle); mutually exclusive with Tailscale Device Approval; chosen for cryptographic guarantees (locked).
+- **Tailnet Lock enabled** (signing nodes colinade + Gideon_Beast; `gideon-ai` (M5 Max) is not yet a signing node; its status is an open question (`architecture/15-open-questions.md` §15); disablement secrets printed, Shamir-split with bundle); mutually exclusive with Tailscale Device Approval; chosen for cryptographic guarantees (locked).
 - Tailscale audit-log webhook -> ntfy (device-add alerts immediately).
 - Quarterly identity audit: CF Access logs, Tailnet device list, `mcp_audit` prior 90 days (unfamiliar devices, scope grants you didn't make, MCP calls during travel hours).
 - Google Workspace (`colin@thecol.in`): Advanced Protection Program; Vaultwarden passkey as 2FA; SMS recovery disabled globally.
@@ -135,7 +140,7 @@ Everything assumes `colin@thecol.in` is uncompromised (Tailnet, CF Access SSO, s
 1. Sends Tier 1 ntfy alert with timestamp.
 1. Logs to `mcp_audit` and Obsidian.
 
-- **Hardlock:** `lockdown.sh --hardlock` also runs `systemctl poweroff` on Gideon_AI and `wol-shutdown` on Gideon_Beast; UPS holds line power, systems stay off until manually rebooted. Replaces the deferred Kasa smart-plug requirement.
+- **Hardlock:** `lockdown.sh --hardlock` also runs `systemctl poweroff` on colinade and Gideon_AI (M5 Max) and `wol-shutdown` on Gideon_Beast; UPS holds line power, systems stay off until manually rebooted. Replaces the deferred Kasa smart-plug requirement.
 - **Lockdown trigger card** (travel): printed hex code -> Cloudflare Worker (no auth, single-use HMAC-validated) -> sets `LOCKDOWN_KV` key `lockdown` = `1` and the hardlock marker `HARDLOCK=true` (hardlock KV key: open spec item); no phone/app/traceable session. Rotate per trip; record one-time codes in recovery bundle.
 - Recovery is manual: flip flag back, regenerate compromised credentials, audit the lockdown window.
 
@@ -146,20 +151,20 @@ Implementation: `build/build-kit.md`.
 - **Problem:** Claude Code does the build (effort: see `architecture/12-build-execution.md` §12.3); without privileges every write needs Colin's password, blanket sudo makes prompt injection (malicious README, npm postinstall, pulled image) a host compromise.
 - **Model:** allowlisted sudo + dual-model review of every command outside auto-approve set; granted at start of each build phase, revoked by file deletion at its end (`architecture/12-build-execution.md` §12.2). Same pattern as `architecture/06-cross-machine-systems.md` §6.5.
 
-**Components (installed in Phase 1):**
+**Components (installed in Phase 1; build kit installed on colinade as of 2026-11-28):**
 1. **`claude` Linux user** (uid 1001): `docker` group, SSH key-only from Claude Code's session, no password login, working dir `/opt/homelab/`.
 1. **Sudoers allowlist** `/etc/sudoers.d/claude-build`: Docker, systemctl, apt-get, scoped writes to `/etc/caddy/`, `/etc/systemd/system/`, `/etc/falco/rules.d/`, `/opt/homelab/*` chown/chmod, NFS mount/unmount, snapraid, smartctl, Caddy reload, Restic/Kopia. NOPASSWD.
 1. **Hard denials** (same file; Colin's password regardless of phase): `cryptsetup`, `iptables`/`ufw`, `useradd`/`usermod`/`passwd`, `dd`, `mkfs.*`, `parted`, anything touching `/etc/sudoers*` or `/etc/ssh/sshd_config*`, `tailscale lock *`.
 1. **Build reviewer** `/usr/local/bin/claude-build-reviewer`:
    - **Tier A** (auto-approve, no LLM): read-only/idempotent, e.g. `docker ps`, `journalctl`, `systemctl status`, `smartctl -a`; logged only.
-   - **Tier B** (cross-family LLM review): rest of allowlist. Local Fixer (Qwen3-14B) drafts; cloud Reviewer (Haiku 4.5) evaluates. Both APPROVE -> execute; either REJECT -> block; disagreement/ambiguity -> escalate.
+   - **Tier B** (cross-family LLM review): rest of allowlist. Local Fixer (Qwen 3.8 Flash on Gideon_AI) drafts; cloud Reviewer (Haiku 4.5) evaluates. Both APPROVE -> execute; either REJECT -> block; disagreement/ambiguity -> escalate.
    - **Tier C** (always escalate, no LLM): `rm -rf /[a-z]`, `chmod -R 777`, piped curl-to-bash, `docker run --privileged`, anything touching `/etc/sudoers` or `/etc/shadow`; to Colin via ntfy + blocking terminal prompt.
 1. **`claude-sudo` wrapper** `/usr/local/bin/claude-sudo`: Claude calls `claude-sudo <cmd>` via reviewer; enforced by build prompt; bare sudo permitted by sudoers but bypasses reviewer (auditd still catches).
 1. **Plan reviewer** `/usr/local/bin/claude-plan-review`: at phase boundaries and significant architectural decisions; catches reasonable commands adding up to a regression (service without CF Access, unpinned `:latest`, plaintext secrets in env, port opened that should be Tailscale-only). Dual-model.
 1. **auditd rules** `/etc/audit/rules.d/claude-build.rules`: logs every uid 1001 sudo (command + cwd + euid trace); watches `/etc/sudoers.d/claude-build` (tamper), `/etc/cron.*`, `/etc/profile.d/`, `/etc/ld.so.preload`, `/usr/local/bin/` (persistence).
 1. **systemd path watcher** `claude-sudoers-watch.path`: Tier 1 ntfy if sudoers file modified.
 
-**Failure modes:** See `build/build-kit.md` §12. Also: LiteLLM unreachable (Phase 2 not deployed, or down) = Reviewer escalates every Tier B to Colin; never silent auto-approve when review is offline. Lockdown flag set = Colin must clear it manually. Not there: compromised session widening sudoers: auditd + path watcher fire ntfy Tier 1; session cannot edit the file (deny-list). Lockdown flag (`~/homelab/.lockdown`, §7.5) set = all sudo refused.
+**Failure modes:** See `build/build-kit.md` §12. Also: LiteLLM unreachable (Phase 2 not deployed, or down) or Gideon_AI unreachable (local Fixer down) = Reviewer escalates every Tier B to Colin; never silent auto-approve when review is offline. Lockdown flag set = Colin must clear it manually. Not there: compromised session widening sudoers: auditd + path watcher fire ntfy Tier 1; session cannot edit the file (deny-list). Lockdown flag (`~/homelab/.lockdown`, §7.5) set = all sudo refused.
 
 **Revocation (end of each phase, `architecture/12-build-execution.md` §12.2):** `sudo revoke-claude-sudo` (reminds Colin to rotate his own sudo password and any API keys Claude touched, at each revocation). See `build/build-kit.md` §9/`architecture/13-pre-deployment-tasks.md` §13. The `claude` user and reviewer scripts persist; only elevated privileges are revoked.
 
@@ -183,7 +188,7 @@ Implementation: `build/build-kit.md`.
 **Protected zone:**
 1. ***arr stack zone**: Sonarr, Radarr, Radarr-4K, Lidarr, Prowlarr, Bazarr, all download clients (SABnzbd, qBittorrent), indexer credentials, queries/logs. No persistent-identity peer protocols, no third-party telemetry of *arr activity, credentials in Vaultwarden; routing selective (below).
 1. **Peer-visible download traffic**: P2P bytes where strangers see your IP; **this is what gets VPN-routed**. Indexer/Usenet accounts are authenticated paid relationships; VPN in front is theater.
-1. **On-prem personal data** (§7.1 S1-S4) on Gideon_AI / Gideon_Beast / coliNAS: LUKS, MCP scope enforcement, LiteLLM routing pin, Authy + Vaultwarden perimeter, Shamir-split recovery.
+1. **On-prem personal data** (§7.1 S1-S4) on colinade / Gideon_AI / Gideon_Beast / coliNAS: LUKS, MCP scope enforcement, LiteLLM routing pin, Authy + Vaultwarden perimeter, Shamir-split recovery.
 
 **Network routing (locked May 2026, "protect peer-visible activity only"):** only download clients go via Proton VPN.
 - **qBittorrent**: **Proton VPN** (3-layer: GT6 VPN Fusion + qBit interface pin + n8n egress verifier); peer IPs visible in swarm.
@@ -235,14 +240,14 @@ Locked: **every external dependency the AI brain or auth perimeter relies on is 
 |Tailscale subnet router|5 min|Tier 1 — remote access dead|`tailscale status` parse|
 |Cloudflare Tunnel|5 min|Tier 1 — work-laptop access dead|`cloudflared tunnel info`|
 |Postgres (local)|1 min|Tier 1 — all MCPs degrade|TCP + `SELECT 1`|
-|Ollama (local + remote on Beast)|1 min|Tier 2 — Reviewer can still run|HTTP 200 on `/api/tags`|
+|Inference endpoints (Gideon_AI; colinade Ollama while interim)|1 min|Tier 2 — S2/S3 fail closed, Reviewer escalates|HTTP 200 on endpoint health|
 |AdGuard Home|5 min|Tier 2 — DNS degrades to upstream|HTTP 200 on `/control/status`|
 |Cloudflare DNS for `thecol.in`|15 min|Tier 1 — zone-level failure|DoH `dig`|
 |Synapse home server|5 min|Tier 2 — messaging ingestion paused|HTTP 200 on `/_matrix/federation/v1/version`|
 |Gmail OAuth event probe|6 hr|Tier 2 — receipt ingestion paused|Token-refresh canary|
 
 - **Budget alerting** (`/v1/models` proves key validity, not budget): Anthropic Console alert at cap (recommend $30/mo, mirroring self-healing circuit breaker), email -> Gmail filter `from:noreply@anthropic.com subject:budget` -> ntfy Tier 2; Langfuse daily spend threshold alert -> ntfy Tier 2.
-- **Probe-of-probes:** Uptime Kuma can fail; cron on Gideon_AI sends `"uptime-kuma alive: $(curl -s http://uptime-kuma:3001/api/status-page/heartbeat/main | jq .total)"` to ntfy `gideon-digest` at 0700 daily, unconditionally. Missing digest = Tier 1 mental alert.
+- **Probe-of-probes:** Uptime Kuma can fail; cron on colinade sends `"uptime-kuma alive: $(curl -s http://uptime-kuma:3001/api/status-page/heartbeat/main | jq .total)"` to ntfy `gideon-digest` at 0700 daily, unconditionally. Missing digest = Tier 1 mental alert.
 - **Logging:** every probe state change (UP->DOWN / DOWN->UP) to `mcp_audit`: event type `probe_state_change`, probe name, prior state, new state, duration in prior state. Quarterly review surfaces patterns (e.g. "Anthropic API flapped 4 times, all 0200-0400 UTC — known maintenance window, not actionable").
 - **Implementation files** (Forgejo; staged from May 4 design session; bootstrap in Phase 1 with Uptime Kuma; each later phase adds its probes as its endpoints deploy): `/opt/homelab/uptime-kuma/probes.yaml` (probe definitions); `/opt/homelab/uptime-kuma/mcp-registry.yaml` (wrapper inventory for template expansion); `/opt/homelab/scripts/bootstrap-uptime-kuma.py` (idempotent reconciler, `uptime-kuma-api-v2`); `/opt/homelab/scripts/uptime-kuma-heartbeat.sh` (daily probe-of-probes cron).
 
@@ -296,9 +301,9 @@ EXCEPTIONS, not the rule: future smart-home additions get hard pushback; ask "wo
 
 **Monitoring discipline: never exempted, including accepted exceptions.** Every LAN device monitored at network layer (substrate `architecture/06-cross-machine-systems.md` §6.1):
 - **AdGuard DNS logging**: every query from every device (e.g. `ring.com` / `amazonaws.com`, `ecobee.com`).
-- **ntopng on Gideon_AI**: flow-level device -> destination graphs.
+- **ntopng on colinade**: flow-level device -> destination graphs.
 - **Router (GT6) flow logging** where supported.
-- **Falco + CrowdSec**: Gideon host-level (catches Gideon -> Amazon API calls when HA integrates Ring).
+- **Falco + CrowdSec**: colinade host-level (catches colinade -> Amazon API calls when HA integrates Ring).
 
 **HA integration:** Ring unofficial (e.g. `hassfeld/ringv2`); Gideon polls Amazon's Ring API; outbound calls visible in ntopng/AdGuard; no Ring data persisted in Gideon's databases. Ecobee official; cloud for initial pairing, mostly local after.
 

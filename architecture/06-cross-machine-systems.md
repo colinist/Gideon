@@ -15,11 +15,11 @@ n8n orchestrator (deterministic flow control, NOT an agent)
         ↓
    Pre-checks: cost cap not hit? cooldown not active? alert storm not in progress?
         ↓
-   Fixer (local Qwen3-14B Q4 via Ollama, ~9GB)
+   Fixer (local Qwen 3.8 Flash on Gideon_AI, via LiteLLM)
    reads alert + logs + past Obsidian notes for similar incidents,
    proposes fix from allowlist
         ↓
-   Reviewer (Claude Haiku 4.5 via API, ~$0.25/M tokens)
+   Reviewer (Claude Haiku 4.5 via API)
    examines proposal — second perspective from different model family
         ↓
    Approve / Reject / Escalate
@@ -34,7 +34,7 @@ n8n orchestrator (deterministic flow control, NOT an agent)
    with pre-state snapshot for replay/audit
 ```
 
-- **Cross-family split:** Fixer = local Qwen3-14B Q4; Reviewer = Claude Haiku 4.5.
+- **Cross-family split:** Fixer = local Qwen 3.8 Flash (Gideon_AI); Reviewer = Claude Haiku 4.5.
 - **Tier A** (autonomous after approval window): restart container, clear cache, reload service, ping/curl checks, re-pull image, clear logs, restart cron jobs.
 - **Tier B** (propose, wait for human): config modifications, multi-container restarts, image updates, credential rotation.
 - **Tier C** (always escalate, never auto-execute): storage pool changes, network changes, firewall changes, /etc writes, disk format, anything Vaultwarden-related, kernel-level.
@@ -53,8 +53,8 @@ Deterministic baseline handles the routine 95% of failures with no LLM in the pa
 - **`restart: unless-stopped`** on every Docker container — non-negotiable.
 - **Healthchecks** on every service with a sane endpoint (Plex `/identity`, Sonarr `/api/v3/system/status`, etc.): 3 consecutive failures -> Docker restart.
 - **NFS as systemd automount** (not hard mount): `/mnt/storage/media` etc. automount on access, unmount after idle, auto-remount if export drops; survives coliNAS reboots.
-- **Monthly maintenance window** (calendar block set by Colin): Homepage / Beszel / Scrutiny / ntfy backlog, apply pending Diun-noticed updates, confirm latest Restic restore-drill result (cadence: `architecture/03-gideon-ai-stack.md` §3 Backup).
-- **AI brain spend guards:** cloud LLM caps at LiteLLM router (separate from §6.5 breakers). Default $5/day, $30/month, Tier 2 ntfy at 70%, hard halt at 100% until manual reset.
+- **Monthly maintenance window** (calendar block set by Colin): Homepage / Beszel / Scrutiny / ntfy backlog, apply pending Diun-noticed updates, confirm latest Restic restore-drill result (cadence: `architecture/03-colinade-stack.md` §3 Backup).
+- **AI brain spend guards:** cloud LLM caps at LiteLLM router on colinade (separate from §6.5 breakers). Default $5/day, $30/month, Tier 2 ntfy at 70%, hard halt at 100% until manual reset.
 - **Lockdown:** every baseline check and notification stream honors `~/homelab/.lockdown` (`architecture/07-data-governance-privacy.md` §7.5); lockdown freezes auto-recovery, not observability.
 
 **Notification topology (locked May 2026):** four self-hosted ntfy topics + one external dead-man's-switch. No hourly heartbeat to phone; it buzzes only when something is wrong or needs a decision ("when phone buzzes, it's real"). Heartbeat absence alerts; presence does not.
@@ -64,11 +64,11 @@ Deterministic baseline handles the routine 95% of failures with no LLM in the pa
 |`gideon-alerts`|Real alerts incl. heartbeat-missed. Tier 1/2 only.|**Sound + push**|
 |`gideon-incidents`|Live commentary during active fires (self-healing in flight, suspend/resume notices)|Silent, pull-to-view|
 |`gideon-digest`|Weekly Sunday 7am roll-up: Tier A handled, retention purges, routine backups, AI brain spend, drive scrub results; plus unconditional daily 07:00 posts: self-heal daily summary (§6.5) and Uptime Kuma probe-of-probes heartbeat (`architecture/07-data-governance-privacy.md` §7.9)|Silent|
-|`gideon-approvals`|Approval queue (non-sensitive items: watch or phone tap; S3 egress grants `architecture/07-data-governance-privacy.md` §7.10 also post here but are phone + biometric only): destructive-op confirmations, 3D-job soft interlock (`architecture/05-gideon-beast-stack.md` §5.7.10), self-heal confirmations, S2 capability check-ins (`architecture/07-data-governance-privacy.md` §7.11; S3 check-ins are phone-only). Actionable decisions, distinct from `gideon-alerts` (things wrong)|**Sound + push**|
+|`gideon-approvals`|Approval queue (non-sensitive items: watch or phone tap; S3 egress grants `architecture/07-data-governance-privacy.md` §7.10 also post here but are phone + biometric only): destructive-op confirmations, 3D-job soft interlock (undecided; `architecture/15-open-questions.md` §15), self-heal confirmations, S2 capability check-ins (`architecture/07-data-governance-privacy.md` §7.11; S3 check-ins are phone-only). Actionable decisions, distinct from `gideon-alerts` (things wrong)|**Sound + push**|
 
-**External watchman (dead-man's-switch):** Gideon_AI pings `healthchecks.io` (free tier) hourly from cron. Pings stop -> healthchecks.io fires `gideon-alerts` ntfy "Gideon heartbeat missed" (catches total failure when internal observability is down). Check-in URL ping only; no data leaves.
+**External watchman (dead-man's-switch):** colinade pings `healthchecks.io` (free tier) hourly from cron. Pings stop -> healthchecks.io fires `gideon-alerts` ntfy "Gideon heartbeat missed" (catches total failure when internal observability is down). Check-in URL ping only; no data leaves.
 
-**Network-layer monitoring (substrate for `architecture/07-data-governance-privacy.md` §7.12 cloud-exception policy):** AdGuard DNS query logging (every query, every device); ntopng on Gideon_AI (flow-level device → destination graphs); Router (GT6) flow logging where supported; Falco + CrowdSec (host-level; catches Gideon → third-party API calls, e.g. Ring API via HA). Policy (`architecture/07-data-governance-privacy.md` §7.12): all traffic monitored regardless of cloud-exception status.
+**Network-layer monitoring (substrate for `architecture/07-data-governance-privacy.md` §7.12 cloud-exception policy):** AdGuard DNS query logging (every query, every device); ntopng on colinade (flow-level device → destination graphs); Router (GT6) flow logging where supported; Falco + CrowdSec (host-level; catches Gideon → third-party API calls, e.g. Ring API via HA). Policy (`architecture/07-data-governance-privacy.md` §7.12): all traffic monitored regardless of cloud-exception status.
 
 **Approval-surface tiering (locked May 2026):** ntfy bridges to paired Pixel Watch (generation TBD, BOM `architecture/05-gideon-beast-stack.md` §5) over Wear OS. Watch taps non-sensitive approvals but cannot do biometric re-auth, so it is NOT a valid surface for S3 egress grants.
 
@@ -119,7 +119,6 @@ restart: unless-stopped
 | Plex DB lock detected | Stop Plex, check filesystem, restart, verify |
 | Transcoder hung (>5min on single segment) | Kill transcoder PID, restart Plex if user count > 0 |
 | NFS mount to coliNAS stale | Remount, verify directory listing, restart Plex if necessary |
-| GPU contention with Gideon_Beast gaming/streaming | Per `architecture/05-gideon-beast-stack.md` §5.7 — preempt Tdarr work, free encoder for Plex |
 
 Every fast-path action writes incident note `gideon/incidents/YYYY-MM-DD-plex-<signature>.md` (§6.3). Recurring same-signature -> Tier 2 alert.
 
@@ -135,7 +134,7 @@ Memory (mem0, Obsidian vaults, Postgres S2/S3 row state) has same tiered governa
 
 #### Stage 1 — Reactive memory (Phase 2 deliverable)
 
-- **Mechanism:** Obsidian LiveSync (CouchDB) on Gideon_AI + mcp-obsidian (AI read/write) + structured-notes convention.
+- **Mechanism:** Obsidian LiveSync (CouchDB) on colinade + mcp-obsidian (AI read/write) + structured-notes convention.
 
 ```
 gideon/
@@ -149,8 +148,8 @@ gideon/
 
 **Bootstrap path:**
 
-- Pre-Gideon_AI chunks (vendor signups, identity ceremony, OS install): local Obsidian vault on Mac, iCloud-sync'd, manual summaries.
-- LiveSync up on Gideon_AI (Phase 2): migrate to CouchDB.
+- Phase 1 chunks still open (vendor signups, identity ceremony; colinade OS install already done): local Obsidian vault on Mac, iCloud-sync'd, manual summaries.
+- LiveSync up on colinade (Phase 2): migrate to CouchDB.
 - AI brain up (end Phase 2): mcp-obsidian online; Claude Code writes session summaries automatically.
 - Result: reactive (ask -> AI searches vault); NOT proactive until Phase 3.
 
@@ -201,11 +200,11 @@ gideon/
 - **B (propose via weekly digest):** duplicate consolidation, hub splits, mem0 entry rewrites, hierarchy reorganization.
 - **C (escalate immediately):** bulk note deletion, mem0 wipe, vault import/export, schema-level changes to `Knowledge about Colin/`.
 
-**Compute pin (HARD rule):** all memory-subsystem reasoning runs exclusively on local Qwen3-14B via Ollama (Fixer agent). NO LiteLLM cloud-escalation for memory ops regardless of complexity; ambiguous Tier B cases go to Colin via weekly digest, never Sonnet. Reason: memory holds insights derived from S2/S3 rows; cloud escalation defeats `architecture/07-data-governance-privacy.md` §7.2 pin.
+**Compute pin (HARD rule):** all memory-subsystem reasoning runs exclusively on local Qwen 3.8 Flash on Gideon_AI (Fixer agent). NO LiteLLM cloud-escalation for memory ops regardless of complexity; ambiguous Tier B cases go to Colin via weekly digest, never Sonnet. Reason: memory holds insights derived from S2/S3 rows; cloud escalation defeats `architecture/07-data-governance-privacy.md` §7.2 pin.
 
 **Engagement floor (black-box safeguard):** Colin skips weekly digest 3 consecutive weeks -> `gideon-alerts` Tier 2: *"You've stopped reading the memory digest — the pipeline is now a black box."* Acknowledging silences it 4 weeks; ignoring disables auto-promotion (mem0 stops graduating to vault) until Colin opens a digest. Reason: unsupervised auto-promotion becomes an unverifiable knowledge base.
 
-**Cross-references:** `architecture/07-data-governance-privacy.md` §7.4 (mem0 3y; S4-reserved `Vault/AI-Shared/` dormant, no auto-purge); `architecture/07-data-governance-privacy.md` §7.2 (memory LLM calls pin to local Qwen3-14B); §6.1 (digest extends `gideon-digest`, no new stream).
+**Cross-references:** `architecture/07-data-governance-privacy.md` §7.4 (mem0 3y; S4-reserved `Vault/AI-Shared/` dormant, no auto-purge); `architecture/07-data-governance-privacy.md` §7.2 (memory LLM calls pin to local Qwen 3.8 Flash); §6.1 (digest extends `gideon-digest`, no new stream).
 
 ### 6.4 Personal finance manager (Firefly III) (locked May 14, 2026)
 
@@ -215,7 +214,7 @@ Phase 4 component layered on receipt pipeline (sub-phases A-G of `pipelines/rece
 
 **Components:**
 
-- **firefly-iii** (Docker, Gideon_AI) — `firefly.thecol.in` behind CF Access, ~500MB RAM; accounts/transactions/budgets/bills/piggy banks/rules.
+- **firefly-iii** (Docker, colinade) — `firefly.thecol.in` behind CF Access, ~500MB RAM; accounts/transactions/budgets/bills/piggy banks/rules.
 - **firefly-postgres** — dedicated Postgres DB (separate container or separate DB in shared instance; decide at build).
 - **firefly-importer** — Firefly III Data Importer for CSV bank exports.
 - **mcp-firefly.thecol.in** — Cloudflare Worker wrapping fabianonetto/mcp-server-firefly-iii (66 tools, 100% API coverage). Scopes `firefly:read`, `firefly:write`, both governed by `architecture/07-data-governance-privacy.md` §7.10 per-call egress auth.
@@ -229,7 +228,7 @@ Firefly III → accounts with running balances + budgets + bills + forecasts →
 ```
 
 - Receipts edits propagate only via re-sync; Firefly edits never propagate back. Manual entries (cash, splits) go straight into Firefly UI, no receipts counterpart.
-- **Governance (extends `architecture/07-data-governance-privacy.md` §7):** Firefly Postgres DB is **S3** (with receipts/transactions, `architecture/07-data-governance-privacy.md` §7.1); LiteLLM routes all queries to local Qwen3-14B (`architecture/07-data-governance-privacy.md` §7.2); LUKS at rest; restic encrypted backups; indefinite retention (tax/audit); mcp-firefly inherits `architecture/07-data-governance-privacy.md` §7.10 per-call egress + `architecture/07-data-governance-privacy.md` §7.11 quarterly check-in.
+- **Governance (extends `architecture/07-data-governance-privacy.md` §7):** Firefly Postgres DB is **S3** (with receipts/transactions, `architecture/07-data-governance-privacy.md` §7.1); LiteLLM routes all queries to local Qwen 3.8 Flash (Gideon_AI) (`architecture/07-data-governance-privacy.md` §7.2); LUKS at rest; restic encrypted backups; indefinite retention (tax/audit); mcp-firefly inherits `architecture/07-data-governance-privacy.md` §7.10 per-call egress + `architecture/07-data-governance-privacy.md` §7.11 quarterly check-in.
 - **Self-healing:** Tier 2 per §6.5. Firefly down -> no bookkeeping UI, receipts pipeline continues (no shared failure path). Restart container, retry; no fast-path.
 - **Build cost:** ~8h within Phase 4.
 
@@ -244,7 +243,7 @@ Phase 5 component; why: BP diagnosis (May 2026) — sodium tracking is the headl
 - **A — Mealie cook-time:** recipes carry pre-computed nutrition per serving; highest accuracy.
 - **B — Barcode / label OCR** (OpenFoodFacts barcode lookup).
 - **C — Receipt-extension:** food-category receipt lines looked up per item, `receipt_id` reference.
-- **D — Photo + VLM clarify:** Qwen-VL (Phase 2 stretch; only needed for the prepared-dish-photo path, barcode/label/receipt work without it); 3-question clarification cap, local Qwen3-14B.
+- **D — Photo + VLM clarify:** Qwen-VL (Phase 2 stretch; only needed for the prepared-dish-photo path, barcode/label/receipt work without it); 3-question clarification cap, local Qwen 3.8 Flash; the VLM runs on Gideon_AI (`architecture/03b-gideon-ai-stack.md` §3b).
 
 **Data flow:**
 
@@ -291,7 +290,7 @@ Hosted via Cloudflare Workers MCP gateway, single OAuth boundary via Cloudflare 
 - Smart home / 3D: Spoolman, OctoEverywhere
 - Network/observability/infra: AdGuard Home, Crowdsec, Uptime Kuma, Beszel, Scrutiny, Docker control (via socket-proxy), Restic, n8n, Diun (read-only), Tailscale, ntfy
 - **Sensitive-domain wrappers (per playbooks):** mcp-receipts, mcp-messages, mcp-biometrics (extended with §6.6 nutrition/`food_*` tools), mcp-calendar (when added), mcp-media-history (when added)
-- **Obsidian vault:** `cyanheads/obsidian-mcp-server` — canonical full-vault wrapper, read/write, emits `x-data-class: S4`; used by local Qwen3-14B and Anthropic. Wrapper path deny-list (proposed): gideon/health/**, incidents/bp/**. Per-instance class: gideon-vault S4; colin-vault class undecided (S2 proposed, needs Colin decision). §6.3 lists colin-vault as instance #2 of the same wrapper package, so the emitted class must be stated per instance.
+- **Obsidian vault:** `cyanheads/obsidian-mcp-server` — canonical full-vault wrapper, read/write, emits `x-data-class: S4`; used by local Qwen 3.8 Flash and Anthropic. Wrapper path deny-list (proposed): gideon/health/**, incidents/bp/**. Per-instance class: gideon-vault S4; colin-vault class undecided (S2 proposed, needs Colin decision). §6.3 lists colin-vault as instance #2 of the same wrapper package, so the emitted class must be stated per instance.
 - **S4-reserved zone:** `Vault/AI-Shared/` dormant partition for possible future third model (`architecture/07-data-governance-privacy.md` §7.1/`architecture/07-data-governance-privacy.md` §7.2); its `mcp-obsidian-shared` wrapper is **not built** (an MCP reachable by nothing is pure attack surface); build only when a third model is greenlit and access parameters defined.
 - Image-to-3D: Tripo3D API wrapper (Phase 8, optional, after main build)
 
@@ -303,17 +302,28 @@ Hosted via Cloudflare Workers MCP gateway, single OAuth boundary via Cloudflare 
 
 ### AI brain architecture
 
+The AI brain spans two machines (owner decision 2026-11-28). Gideon_AI (BOSGAME M5 Max, `gideon-ai`) runs all model inference: `architecture/03b-gideon-ai-stack.md` §3b. colinade (`colinade`) runs LiteLLM, Open WebUI, AnythingLLM, mem0 and the MCPs: `architecture/03-colinade-stack.md` §3. Lane policy: `architecture/07-data-governance-privacy.md` §7.2.
+
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│  LiteLLM router (on Gideon_AI) — two lanes per architecture/07-data-governance-privacy.md §7.2         │
+│  LiteLLM router (on colinade), lane 1 (data rules: arch/07) │
 │   ├── Anthropic API (Sonnet 4.6 / Haiku 4.5) — S4 only      │
 │   │     └── BLOCKED for queries touching S2/S3 domains      │
-│   └── Local Ollama                                          │
-│        ├── Gideon_AI: Qwen3-14B Q4 (Fixer + S2/S3 lane)     │
-│        ├── Gideon_AI: bge-m3 embeddings (always local)      │
-│        └── Gideon_Beast (when awake): 14B-class GPU         │
+│   └── Gideon_AI (M5 Max) inference endpoints, LAN/tailnet   │
+│        ├── Qwen 3.8 Flash (Fixer + S2/S3 lane)              │
+│        ├── VLM, Whisper-large-v3                            │
+│        └── bge-m3 embeddings (always local)                 │
 │   (routing stays extensible — a 3rd model can slot in later │
 │    without a rebuild; none occupies the slot now)           │
+└─────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────┐
+│  AckTalk hub (on colinade by default), lane 2               │
+│   ├── Subscription seats (Claude Code, Codex; Mac mini:     │
+│   │    Inkling/Gemini/Copilot) — S4 (+ code) only           │
+│   │     └── LANE-2 DATA GATE: no S1-S3 to cloud seats       │
+│   │         (REQUIREMENT, design before any Gideon data)    │
+│   └── Gideon_AI Qwen 3.8 Flash seat (local; S2/S3 stay here)│
 └─────────────────────────────────────────────────────────────┘
         ▲                        ▲
         │                        │
@@ -325,8 +335,13 @@ Hosted via Cloudflare Workers MCP gateway, single OAuth boundary via Cloudflare 
                  subject to retention policy architecture/07-data-governance-privacy.md §7.4)
 ```
 
+- **Two cloud lanes (owner decision 2026-11-28):** AckTalk (owner's own LAN agent-messaging hub, repo `~/Github/AckTalk`; hub on colinade by default) is used in addition to LiteLLM, not instead of it.
+  - **Lane 1, LiteLLM + API keys:** small programmatic high-frequency calls (n8n/script calls, parsing, classification, Haiku Tier-B reviewer); billed per token.
+  - **Lane 2, AckTalk + subscription seats:** larger agentic work (build tasks, engineering, long sessions) by subscription-backed sessions (Claude Code, Codex; Inkling/Gemini/Copilot on the Mac mini, `architecture/03c-software-factory.md` §3c). Offloads API spend.
+  - Local Qwen 3.8 Flash on Gideon_AI serves both lanes (as an AckTalk seat on lane 2); S2/S3 work stays local in either lane.
+  - **Lane-2 data-gate (REQUIREMENT):** AckTalk messages or rooms addressed to cloud seats must never carry S1-S3 content. LiteLLM gates lane 1; lane 2 needs an equivalent gate, designed before lane 2 carries any Gideon data. Rule: `architecture/07-data-governance-privacy.md` §7.2; open items: `architecture/15-open-questions.md`.
 - **bge-m3 embeddings** always local (privacy floor: embeddings never leave the homelab).
+- **Fail closed:** if Gideon_AI is unreachable, S2/S3 requests queue or error; never fall back to cloud.
 - **Reviewer = Haiku 4.5** (cheaper than Sonnet, same quality for repair review); Sonnet 4.6 only for final escalation review of Tier B fixes.
-- **Fixer = Qwen3-14B Q4** (~9GB), not 32B (won't fit 890M shared VRAM with embedding headroom).
-- Domain-aware routing: see `architecture/07-data-governance-privacy.md` §7.2 (queries with sensitive Postgres rows in retrieved context stay on local Qwen3-14B; never escalate to Anthropic API regardless of complexity).
-
+- **Fixer = Qwen 3.8 Flash** on Gideon_AI. Interim stopgap, only if Phase 2 starts before the M5 Max arrives (owner decision 2026-11-28): colinade may run Ollama + Qwen3-14B Q4 (~9GB); see `architecture/03b-gideon-ai-stack.md` §3b.
+- Domain-aware routing: see `architecture/07-data-governance-privacy.md` §7.2 (queries with sensitive Postgres rows in retrieved context stay on local Qwen 3.8 Flash; never escalate to Anthropic API regardless of complexity).

@@ -1,9 +1,9 @@
 # Nutrition Integration Playbook
 
-Local-first food pipeline: four input paths -> `food_log` (Gideon_AI) -> `biometric_daily` rollup (BP, sleep, medication adherence); sodium is the headline goal.
+Local-first food pipeline: four input paths -> `food_log` (colinade) -> `biometric_daily` rollup (BP, sleep, medication adherence); sodium is the headline goal.
 Companion to `architecture/`, `pipelines/biometrics.md`, `pipelines/receipts.md`.
 
-**Status:** v1.0 (2026-05-21). Spec ready. Deploys after `pipelines/biometrics.md` Phase B3 is live (needs Postgres + n8n + HA spine). Sodium is the top BP lever (`pipelines/biometrics.md` §B9-§B10). Builds in SoT Phase 5 (N1-N11 are its sub-phases).
+**Status:** v1.0 (2026-05-21). Spec ready. Deploys after `pipelines/biometrics.md` Phase B3 is live (needs Postgres + n8n + HA spine). Sodium is the top BP lever (`pipelines/biometrics.md` §B9-§B10). Builds in SoT Phase 5 (N1-N11 are its sub-phases). Not started; Phase 1 in progress on colinade (2026-11-28). Model inference (Qwen 3.8 Flash, VLM) is planned for Gideon_AI (BOSGAME M5 Max, pre-ordered, not shipped; `architecture/03b-gideon-ai-stack.md` §3b); services run on colinade.
 
 ## Table of contents
 
@@ -18,7 +18,7 @@ Companion to `architecture/`, `pipelines/biometrics.md`, `pipelines/receipts.md`
      C. Receipt-extension   | existing receipt pipeline (Ph4) + nutrition lookup per item; ~80% chains, ~50% local
      D. Photo + VLM clarify | Qwen-VL identifies items+portions, asks 1-3 questions; ~60% calories, ~40% sodium; depends on VLM (Phase 2 stretch)
                              v
-   n8n router (Gideon_AI): input-type detection -> dispatch to extractor -> call Open WebUI for clarification -> write food_log + roll up to biometric_daily
+   n8n router (colinade): input-type detection -> dispatch to extractor -> call Open WebUI for clarification -> write food_log + roll up to biometric_daily
                              v
    Nutrition data lookup (priority order):
      1. food_cache (local Postgres cache, by barcode/SKU)
@@ -26,7 +26,7 @@ Companion to `architecture/`, `pipelines/biometrics.md`, `pipelines/receipts.md`
      3. USDA FoodData Central mirror (coliNAS, ~2GB)
      4. Nutritionix API (cloud, only for chain restaurants) [not S2/S3 egress — food names, not personal data]
                              v
-   Postgres (Gideon_AI, same instance as receipts):
+   Postgres (colinade, same instance as receipts):
      food_log         (S2, one row per eating event)
      food_cache       (S0, nutrition data cache)
      food_clarification (S2, conversation context)
@@ -41,7 +41,7 @@ Companion to `architecture/`, `pipelines/biometrics.md`, `pipelines/receipts.md`
 ```
 
 - **Added:** OFF + USDA mirrors on coliNAS; 3 tables; 6 n8n workflows (router, mealie cook-event (N2.3), barcode, label-OCR, receipt, photo+VLM); HA Companion shortcuts "Log food (barcode)", "Log food (label photo)", "Log food (dish photo)"; food tools in `mcp-biometrics` worker (no new subdomain); optional tiny webhook receiver for Mealie cook-events (3 lines of Node).
-- **Reused:** Postgres, n8n, HA + Companion, Mealie (Productivity subdomain), Paperless-ngx + receipt pipeline (Phase 4), Open WebUI + local Qwen3-14B, Qwen-VL on Gideon_AI / Gideon_Beast (Phase 2 stretch, path D only), mcp-biometrics, coliNAS, Restic (food tables ride pg_dump).
+- **Reused:** Postgres, n8n, HA + Companion, Mealie (Productivity subdomain), Paperless-ngx + receipt pipeline (Phase 4), Open WebUI (colinade) + Qwen 3.8 Flash (Gideon_AI), Qwen-VL on Gideon_AI (M5 Max; Phase 2 stretch, path D only), mcp-biometrics, coliNAS, Restic (food tables ride pg_dump).
 - **Non-dependencies:** Cronometer cloud, MyFitnessPal (replaced); LogMeal / Bitesnap / Foodvisor cloud APIs (S2 LLM hops, violates §7.2).
 
 ## 2. The four input paths (accuracy tradeoffs)
@@ -181,7 +181,7 @@ gunzip openfoodfacts-mongodbdump.gz
 # 1. wget the JSONL dump (smaller than MongoDB dump)
 wget https://static.openfoodfacts.org/data/openfoodfacts-products.jsonl.gz
 
-# 2. Run loader (a small Python script on Gideon_AI):
+# 2. Run loader (a small Python script on colinade):
 python3 openfoodfacts_loader.py \
     --input /mnt/storage/nutrition/openfoodfacts-products.jsonl.gz \
     --postgres-uri postgres://receipts@localhost/receipts \
@@ -314,7 +314,7 @@ n8n workflow (Postgres NOTIFY on `receipts` insert) scans food-category receipts
 Lowest accuracy; needs Qwen-VL (Phase 2 stretch). If VLM not built, Path D doesn't exist; fall back to a simple Companion estimation form.
 
 - **Capture:** HA Companion "Log food (dish photo)" -> plate photo (optional second angle) -> n8n.
-- **VLM:** n8n -> LiteLLM -> Qwen-VL; prompt asks for distinct items, portion estimates, cooking method, visible sauces/oils; returns JSON `items`, `ambiguities`, `best_clarifying_questions` (max 3) -> `food_clarification.initial_extract`.
+- **VLM:** n8n -> LiteLLM (colinade) -> Qwen-VL (Gideon_AI); prompt asks for distinct items, portion estimates, cooking method, visible sauces/oils; returns JSON `items`, `ambiguities`, `best_clarifying_questions` (max 3) -> `food_clarification.initial_extract`.
 - **Clarification:** Open WebUI thread with inline image + items + up to 3 questions (dropdowns/short text). Answers run the N1.4 lookup chain per item, summed into one `food_log` row.
 - **Confidence:** always `'low'` unless user explicitly upgrades after answering all clarifications.
 - **Skip:** dismissed or no answer within 24h -> `status='abandoned'`, no row written; recoverable via "Pending food logs" tile.
@@ -355,11 +355,11 @@ DO UPDATE SET value = EXCLUDED.value, updated_at = NOW();
 
 ## 10. Phase N7 — Open WebUI clarification flow
 
-Open WebUI + local Qwen3-14B; used by B-label-OCR, C-receipt-miss, D-photo.
+Open WebUI (colinade) + local Qwen 3.8 Flash (Gideon_AI); used by B-label-OCR, C-receipt-miss, D-photo.
 
 - **Three-question cap (hard).** Prompt: "You have at most 3 clarifying questions. Choose them to most reduce nutrition estimation error. Prefer questions where the user's answer changes the estimate by >20%. Never ask more than 3." Enforced in n8n: after 3 turns, force-write.
 - **Question priority** (LLM picks 1-3): portion size, cooking method, sauces/dressings, drink, sides.
-- **LLM:** local Qwen3-14B only (S2 from photo landing; §7.2).
+- **LLM:** local Qwen 3.8 Flash only (S2 from photo landing; §7.2). If Gideon_AI is unreachable, requests fail closed (queue or error), never cloud.
 - **State:** `food_clarification` persists the dialog; abandon-and-resume via "Pending food logs" tile.
 
 ## 11. Phase N8 — Cross-domain queries
@@ -447,8 +447,8 @@ Two Metabase dashboards:
 See `architecture/07-data-governance-privacy.md` §7.1 / §7.2.
 
 - **Classes:** `food_log` S2; `food_cache` S0; `food_clarification` S2; `openfoodfacts_products`/`usda_food`/`usda_nutrient_value` S0.
-- **Network:** nutrition-DB lookups (OFF/USDA local, Nutritionix cloud) NOT S2/S3 egress, no per-call grant, logged in `mcp_audit`. Image uploads (B/D) stay on Tailnet -> Gideon_AI; photos on coliNAS, LUKS-encrypted.
-- **LiteLLM:** any call with `food_log`/`food_clarification` in context stays on local Qwen3-14B, never escalates; pinned per §7.2. Clarification flow + Path D VLM both local, never cloud.
+- **Network:** nutrition-DB lookups (OFF/USDA local, Nutritionix cloud) NOT S2/S3 egress, no per-call grant, logged in `mcp_audit`. Image uploads (B/D) stay on Tailnet (colinade -> Gideon_AI for VLM); photos on coliNAS, LUKS-encrypted.
+- **LiteLLM:** any call with `food_log`/`food_clarification` in context stays on local Qwen 3.8 Flash (Gideon_AI), never escalates; pinned per §7.2. Clarification flow + Path D VLM both local, never cloud.
 - **Retention:** `food_log` indefinite (small, trend value); `food_cache` refresh-on-stale; `food_clarification` 90 days after `completed_at`; mirrors refresh as mirrors.
 - **Right-to-delete:** `DELETE FROM food_log; DELETE FROM food_clarification; DELETE FROM food_cache;` (optionally drop public mirror tables).
 - **Backup:** `pg_dump receipts` includes food tables; public mirror tables MUST be excluded from the offsite pg_dump (`--exclude-table=openfoodfacts_products --exclude-table=usda_food --exclude-table=usda_nutrient_value`); SoT backup diagram says NOT backed up offsite.
@@ -470,7 +470,7 @@ See `architecture/07-data-governance-privacy.md` §7.1 / §7.2.
 - Real-time blood glucose response (no CGM; could add Stelo later)
 
 ### Estimated build time
-N1 mirrors 2-3h (download + loader) · N2 Mealie 2h (webhook + n8n + recipe link-up) · N3 barcode+label 3-4h (Companion shortcuts + OCR + n8n) · N4 receipt 1-2h (n8n trigger off receipts table) · N5 photo+VLM 3-4h (only if VLM exists) · N6 routing 1h · N7 clarification 2h (Open WebUI + Qwen3-14B prompting) · N8 queries 1h · N9 MCP 1-2h (tools in mcp-biometrics) · N10 dashboards 2h (Metabase) · N11 privacy 30 min.
+N1 mirrors 2-3h (download + loader) · N2 Mealie 2h (webhook + n8n + recipe link-up) · N3 barcode+label 3-4h (Companion shortcuts + OCR + n8n) · N4 receipt 1-2h (n8n trigger off receipts table) · N5 photo+VLM 3-4h (only if VLM exists) · N6 routing 1h · N7 clarification 2h (Open WebUI + Qwen 3.8 Flash prompting) · N8 queries 1h · N9 MCP 1-2h (tools in mcp-biometrics) · N10 dashboards 2h (Metabase) · N11 privacy 30 min.
 **Total ~18-23 hours**, or **~14-18 hours skipping Path D** (no VLM).
 
 ### Estimated ongoing cost
