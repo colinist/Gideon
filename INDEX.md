@@ -17,10 +17,10 @@ Every top-level section of every doc with a one-line summary, and its subsection
 - **1. Hardware inventory** (L5) — Lists purchased, pre-ordered, owned, and deferred hardware items with costs, status, and specific model details.
   - Purchased — total ~$5,104 (L7) · Pre-ordered and planned (not in the total above) (L19) · Already owned (L28) · Deferred (decide later, no immediate action) (L40)
 
-## `architecture/02-network.md` (4 KB)
+## `architecture/02-network.md` (8 KB)
 
-- **2. Network stack** (L5) — GT6 topology, MoCA links, Proton VPN, Tailscale mesh, LiteLLM, Cloudflare Tunnel, and AT&T IP Passthrough configuration steps.
-  - Physical topology (L7) · Logical / data network (L34) · Bandwidth realities (L41) · Pre-deployment AT&T config (do BEFORE anything else) (L45)
+- **2. Network stack** (L5) — GT6 config, topology, rules, access paths, bandwidth, and pre-deployment steps.
+  - Physical topology (L7) · Logical / data network (L34) · Reaching Gideon from outside the home (L41) · Bandwidth realities (L69) · Pre-deployment AT&T config (do BEFORE anything else) (L73)
 
 ## `architecture/03-colinade-stack.md` (27 KB)
 
@@ -60,19 +60,19 @@ Every top-level section of every doc with a one-line summary, and its subsection
 
 ## `architecture/08-system-health-power-observability.md` (6 KB)
 
-- **8. Health stack** (L5) — Auto-power-on settings, UPS coordination and shutdown order, observability tools, remote access methods, backup destinations, and power loss recovery sequence.
-  - Auto-power-on after AC restore (L7) · UPS coordination (L22) · Observability stack (L32) · Remote troubleshooting layer (L48) · Self-healing layer (covered in `architecture/06-cross-machine-systems.md` §6 above) (L56) · Backup layer (L58) · Power loss recovery sequence (L84)
+- **8. Health stack** (L5) — Auto-power-on settings, UPS coordination and shutdown order, observability tools, remote access paths, backup targets, and power loss recovery sequence.
+  - Auto-power-on after AC restore (L7) · UPS coordination (L22) · Observability stack (L32) · Remote troubleshooting layer (L48) · Self-healing layer (covered in `architecture/06-cross-machine-systems.md` §6 above) (L57) · Backup layer (L59) · Power loss recovery sequence (L85)
 
-## `architecture/09-cloudflare-and-subdomains.md` (5 KB)
+## `architecture/09-cloudflare-and-subdomains.md` (6 KB)
 
 - **9. Cloudflare role (six functions, one account)** (L5) — Cloudflare functions: DNS, Tunnel, Access, Workers, Bouncer, Anthropic MCP; account settings for thecol domain, login, tunnel, and paid tier.
 - **10. Subdomain map and access policy** (L25) — Lists ~45 subdomains under thecol.in, defines three exposure tiers plus a sensitive-scope tier, and specifies canonical access policies.
-  - Public (no Access gate, app handles its own auth) (L29) · Cloudflare Access — base scope (you only, Vaultwarden passkey OR Authy TOTP per `architecture/07-data-governance-privacy.md` §7.5) (L34) · Cloudflare Access — sensitive scope required (`architecture/07-data-governance-privacy.md` §7.3) (L45) · Cloudflare Access — service tokens (machine-to-machine, for Claude on work laptop) (L62) · Explicitly NOT on Cloudflare (L66)
+  - Public (no Access gate, app handles its own auth) (L29) · Cloudflare Access — base scope (you only, Vaultwarden passkey OR Authy TOTP per `architecture/07-data-governance-privacy.md` §7.5) (L34) · Cloudflare Access — sensitive scope required (`architecture/07-data-governance-privacy.md` §7.3) (L46) · Cloudflare Access — service tokens (machine-to-machine, for Claude on work laptop) (L63) · Explicitly NOT on Cloudflare (L67)
 
 ## `architecture/11-data-flows.md` (5 KB)
 
-- **11. How everything communicates (data flow diagrams)** (L5) — Service request, Plex streaming, work laptop, MCP, self-healing, and lockdown flows with specific tools, paths, and rules.
-  - Service request flow (you, on phone, anywhere) (L7) · Plex remote streaming flow (you OR roommate, traveling) (L27) · Work laptop flow (no installs allowed beyond Claude Desktop/Code) (L43) · MCP / Claude Desktop flow (non-sensitive) (L61) · MCP flow (sensitive — receipts/messages/biometrics, on personal device) (L77) · MCP flow (sensitive — work laptop attempting access) (L95) · Self-healing flow (everything autonomous) (L110) · Lockdown flow (panic button per `architecture/07-data-governance-privacy.md` §7.5) (L138)
+- **11. How everything communicates (data flow diagrams)** (L5) — Service request, Plex streaming, work laptop, MCP, self-healing, and lockdown flows with specific tools, ports, and security checks.
+  - Service request flow (you, on phone, anywhere Tailscale is allowed) (L7) · Plex remote streaming flow (you OR roommate, traveling) (L29) · Work laptop flow (no installs allowed beyond Claude Desktop/Code) (L45) · MCP / Claude Desktop flow (non-sensitive) (L63) · MCP flow (sensitive — receipts/messages/biometrics, on personal device) (L79) · MCP flow (sensitive — work laptop attempting access) (L97) · Self-healing flow (everything autonomous) (L112) · Lockdown flow (panic button per `architecture/07-data-governance-privacy.md` §7.5) (L140)
 
 ## `architecture/12-build-execution.md` (7 KB)
 
@@ -88,10 +88,10 @@ Every top-level section of every doc with a one-line summary, and its subsection
 
 - **14. Locked-in DON'T list** (L5) — Prohibits specific tools, configurations, and actions including Wazuh, auto-updates, public exposure, and sensitive data routing rules.
 
-## `architecture/15-open-questions.md` (16 KB)
+## `architecture/15-open-questions.md` (18 KB)
 
-- **15. Open questions / deferred decisions** (L5) — Open questions table: status of items like Caddy, Authelia, Gideon_AI specs, and phase decisions.
-  - Open / deferred / locked (L7) · Closed decisions (L61)
+- **15. Open questions / deferred decisions** (L5) — Open questions table: status, owners, rules, and references for deferred items like Gideon_AI, network, and health.
+  - Open / deferred / locked (L7) · Closed decisions (L65)
 
 ## `architecture/16-subscription-costs.md` (2 KB)
 

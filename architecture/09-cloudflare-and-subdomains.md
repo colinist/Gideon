@@ -40,6 +40,7 @@
 |Observability|`status` (Uptime Kuma admin UI), Beszel + Scrutiny dashboards, `metabase`, `pdf` (Stirling-PDF; Access placement assumed); `decisions` deferred, not built|
 |*arr UIs|`sonarr`, `radarr`, `radarr-4k`, `lidarr`, `bazarr`, `bazarr-4k`, `prowlarr`, `mylar3`, `tautulli`, `sab`, `qbit`, `tdarr`|
 |Infra|`n8n`, `desktop` (KasmVNC), `adguard`, `git` (Forgejo)|
+|Tunnel, app's own auth on client paths|`vault` (Vaultwarden) and `ntfy`, so the phone reaches them at work, where Tailscale is not allowed (owner, 2026-11-28; the original design put both behind Access). Access cannot sit in front of their apps: it redirects non-browser clients (Bitwarden apps, ntfy phone/Wear apps, curl senders), and Access login itself uses a Vaultwarden passkey. So: Access in front of the browser admin paths (Vaultwarden `/admin`, ntfy web UI); an Access bypass on the client API paths, where the app's own auth is the gate (Vaultwarden master password + 2FA, `architecture/07-data-governance-privacy.md` §7.5; ntfy access tokens with a deny-all default ACL). On-box senders (n8n, build kit, Falco) call ntfy at its internal address. Exact path split to confirm (`architecture/15-open-questions.md` §15)|
 |Tunnel, not Access-gated|`remote` (RustDesk rendezvous via CF Tunnel, `architecture/08-system-health-power-observability.md` §8 remote layer; Access would gate that protocol; Access/no-Access choice to be confirmed by Colin)|
 
 ### Cloudflare Access — sensitive scope required (`architecture/07-data-governance-privacy.md` §7.3)
@@ -69,5 +70,4 @@
 - **Bambu printer touchscreen, SSH, NFS, raw Docker socket** — Tailscale only
 - **Synapse `chat.thecol.in`**, **`scope-grant.thecol.in`** — Tailscale-only A record (proxy OFF)
 - **`syncthing.thecol.in`** — Tailscale-only (own crypto; CF proxy adds nothing)
-- **`vault.thecol.in`**, **`ntfy.thecol.in`** — Tailscale-only A record (proxy OFF); Access would redirect non-browser clients (Bitwarden, ntfy apps, curl senders) and Access login depends on a Vaultwarden passkey; on-box scripts call ntfy at its internal/tailnet address (alternative: service-token bypass policy for ntfy; Colin to choose)
 

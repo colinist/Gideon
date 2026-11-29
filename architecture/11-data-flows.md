@@ -4,7 +4,9 @@
 
 ## 11. How everything communicates (data flow diagrams)
 
-### Service request flow (you, on phone, anywhere)
+### Service request flow (you, on phone, anywhere Tailscale is allowed)
+
+Not at work, where the phone may not use Tailscale on any network: see `architecture/02-network.md` §2 (Reaching Gideon from outside the home).
 
 ```
 You open Sonarr on your phone (in a hotel)

@@ -9,6 +9,10 @@
 |Item|Status|
 |---|---|
 |Hotel/Google TV remote access setup|Open — confirm current configuration|
+|Phone at work (no Tailscale on any network)|Decided, detail open — owner: "I can't use tailscale on either my work laptop at all and not on my phone when at work" (2026-11-28). Answer: the Cloudflare route. ntfy and Vaultwarden go back on Cloudflare (the original design had them behind Access), via the Tunnel with the app's own auth on client paths and Access on admin paths (`architecture/09-cloudflare-and-subdomains.md` §10). To confirm: the exact Access path split per app, and that the stock Bitwarden and ntfy apps work through it. Chat, scope-grant and SSH stay Tailscale-only, so at work there is no chat and no sensitive-scope grant for the work laptop. Also verify that the Health Connect bridge backfills the biometric readings it could not push while at work (`pipelines/biometrics.md` §2). See `architecture/02-network.md` §2 (Reaching Gideon from outside the home)|
+|Work-laptop SSH builder hand-off|Open — the work laptop cannot run Tailscale and SSH is never public, so the hand-off in `build/build-kit.md` §2 works only on the home LAN. Confirm home-only, or drive builds from a personal Mac|
+|AckTalk reach from outside the home|Open — AckTalk's own step (its "decision 1"), to be researched there; it must fit `architecture/02-network.md` §2 rules (no new inbound ports; Cloudflare Access or Tailscale). Cloudflare in front would end TLS at Cloudflare unless AckTalk encrypts end to end|
+|Travel abroad: VPN-hostile networks|Open — test Tailscale from the kind of networks used abroad (it falls back to relays over HTTPS) before relying on it on a trip; the Cloudflare Access paths are the fallback|
 |Caddy vs Traefik|**Locked: Caddy** (May 2026; <30 routes, all CF-fronted)|
 |Authelia vs Authentik vs none|**Defer indefinitely** — Vaultwarden passkeys + Authy TOTP enough for one user; revisit if non-technical user onboarded|
 |Photo strategy|Google Photos stays primary; Immich as passive backup later if migrated|

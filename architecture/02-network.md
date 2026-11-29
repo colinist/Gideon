@@ -38,6 +38,34 @@
 - LiteLLM on colinade reaches Gideon_AI's inference endpoints over the LAN/tailnet; if Gideon_AI is unreachable, S2/S3 requests fail closed (queue or error, never cloud). See `architecture/03b-gideon-ai-stack.md` §3b.
 - Cloudflare Tunnel: outbound from colinade. No inbound ports on GT6 except 32400 (Plex).
 
+### Reaching Gideon from outside the home
+
+The one list of every way into Gideon from outside the home. "Gideon" here means the whole system, not the Gideon_AI machine. Details stay where they are referenced.
+
+**Rules (locked):**
+- No inbound ports on GT6 except 32400 (Plex). Everything else enters through Tailscale or the outbound Cloudflare Tunnel from colinade.
+- Nothing public without Cloudflare Access, except: Plex (own auth), `request` (Overseerr) and `plex-status` (read-only), plus the public Workers `approve` and `lockdown`, which authenticate with one-time HMAC tokens (`architecture/09-cloudflare-and-subdomains.md` §10).
+- On the Cloudflare Tunnel with their own auth on client paths (Access on admin paths): Vaultwarden and ntfy, so the phone has them at work (`architecture/09-cloudflare-and-subdomains.md` §10).
+- Tailscale-only (never on Cloudflare): Synapse chat, scope-grant, Syncthing, SSH, NFS, the Bambu printer, the Docker socket, TigerVNC (`architecture/09-cloudflare-and-subdomains.md` §10).
+- **Owner constraint: no Tailscale on the work laptop, ever, and none on the phone while at work, on any network.** In the owner's words (2026-11-16, said in the AckTalk project): "I can't use tailscale on work machines or work networks, so that does effect my phone when on a work wifi"; and (2026-11-28): "I can't use tailscale on either my work laptop at all and not on my phone when at work". At work, only the Cloudflare paths and Plex direct exist.
+
+**Who reaches what:**
+
+|Client, where|Path|Works|Does not work|
+|---|---|---|---|
+|Owner's phone away from home, not at work (cellular, hotel or other Wi-Fi)|Tailscale (subnet router on colinade), Cloudflare Access, Plex direct|Everything; sensitive scopes auto-granted on the tailnet (`architecture/07-data-governance-privacy.md` §7.3)|—|
+|Owner's phone at work (any network, cellular included)|No Tailscale. Cloudflare Access in the browser, public Workers, Plex direct|Access-gated web UIs; ntfy alerts and Vaultwarden sync over the Tunnel; `approve` and `lockdown` links|The Tailscale-only services: chat, scope-grant (so no sensitive-scope upgrade for the work laptop while at work, by design), SSH, and the phone's biometric sync to Home Assistant (`pipelines/biometrics.md` §2), which waits until the phone leaves work|
+|Owner's own Macs away from home|Tailscale; RustDesk; VNC over an SSH tunnel (`architecture/03-colinade-stack.md` §3)|Everything|—|
+|Work laptop, any network|No Tailscale, no installs beyond Claude Desktop/Code: Cloudflare Access in the browser, KasmVNC `desktop`, service-token MCP wrappers (non-sensitive)|Base scope only (`architecture/07-data-governance-privacy.md` §7.3)|Sensitive scopes (default-denied); SSH to colinade except on the home LAN, so SSH builder hand-off (`build/build-kit.md` §2) works from home only. Open in `architecture/15-open-questions.md` §15|
+|Hotel TV, Google TV, travel router|TBD|—|Open in `architecture/15-open-questions.md` §15|
+|Roommate, traveling|Plex native remote access, port 32400|Plex|Everything else (LAN-only at home)|
+|Friends and family|`request` (Overseerr), `plex-status`|Requests, status page|—|
+|AckTalk apps (phone, Macs)|Undecided: AckTalk's own "reach from outside" step must fit the rules above|—|Open in `architecture/15-open-questions.md` §15|
+
+Machines inside the home (Gideon_AI, Mac mini, Gideon_Beast, coliNAS) have no outside path of their own; they are administered over Tailscale.
+
+**When a path fails:** Cloudflare Tunnel down → the Access paths die and the Tailscale paths stay. Tailscale down → the Access paths stay (KasmVNC is the last-resort desktop). The `lockdown` trigger card works from any browser (`architecture/07-data-governance-privacy.md` §7.5). Data flows: `architecture/11-data-flows.md` §11. Remote troubleshooting: `architecture/08-system-health-power-observability.md` §8.
+
 ### Bandwidth realities
 - coliNAS ↔ colinade in-room: 2.5 Gbps full-duplex. Gideon_AI (M5 Max) has dual 10GbE but links at LAN speed (2.5 Gbps via the MS305) until a switch upgrade; the NAS link is also 2.5GbE. Anything ↔ Gideon_Beast: 1 Gbps (1GbE only; PCIe expansion possible later). In-room → outside room: 1 Gbps (GTC6 backhaul 1GbE).
 - MoCA GT6 ↔ GTC6: ~1 Gbps practical (adapters 2.5G-capable; router 1GbE ports bottleneck). Internet: AT&T plan speed.
