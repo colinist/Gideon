@@ -128,9 +128,12 @@ Inference (Ollama, models, embeddings, Whisper, VLM) runs on Gideon_AI: `archite
 - Open WebUI — chat + RAG + doc upload. AnythingLLM — NotebookLM-style RAG. mem0 — persistent memory (retention per `architecture/07-data-governance-privacy.md` §7).
 - LiteLLM — routes local Gideon_AI inference endpoints (over LAN/tailnet) vs Anthropic API (Sonnet 4.6 / Haiku 4.5), domain-aware rules per `architecture/07-data-governance-privacy.md` §7.2. Gideon_AI unreachable -> S2/S3 fail closed (queue or error, never cloud). Gemini stays cut from all routing (software-development use only on the Mac mini: `architecture/03c-software-factory.md` §3c).
 
-### AckTalk hub (agent-to-agent messaging)
-- AckTalk hub (owner's own project, repo `~/Github/AckTalk`) runs on colinade (default host; open question `architecture/15-open-questions.md` §15). LAN hub for concurrent agent sessions on different machines: hooks check mail at every tool boundary, no idle with unread urgent mail, parked agents escalate to the owner. Seats: Claude Code, Codex, local Qwen (Gideon_AI), Mac mini factory sessions (`architecture/03c-software-factory.md` §3c). Used IN ADDITION TO LiteLLM, not instead.
-- Two-lane model: `architecture/06-cross-machine-systems.md` §6. Data rule (cloud seats never receive S1-S3; enforcement designed before lane 2 carries Gideon data): `architecture/07-data-governance-privacy.md` §7.2.
+### AckTalk server (agent-to-agent messaging)
+- AckTalk is the owner's own project (repo `~/Github/AckTalk`). v2 (branch `phase-0`) is one server holding signed events, plus nodes: an agent node on each machine with agent seats, and later a site node per work network. Devices are approved by keys on the owner's Pixel. Source: AckTalk's reply of 2026-11-28 in `~/Github/AckTalk/docs/gideon-integration-needs.md`. Used IN ADDITION TO LiteLLM, not instead (`architecture/06-cross-machine-systems.md` §6).
+- **Where it runs:** on the owner's MacBook Pro at home until AckTalk's step 5, then on colinade ("moves to Gideon" in AckTalk's plan means into the Gideon system, on colinade). Agent nodes on Gideon_AI (`architecture/03b-gideon-ai-stack.md` §3b) and the Mac mini (`architecture/03c-software-factory.md` §3c) connect to it.
+- **What colinade provides at step 5:** a UFW allow on the home LAN for AckTalk's port (colinade otherwise denies incoming per the base policy above). Run mode (Docker like the rest of colinade, or AckTalk's signed package), restic backups of its data directory and its alerting are open in `architecture/15-open-questions.md` §15.
+- **Reach from outside the home:** `architecture/02-network.md` §2 (Reaching Gideon from outside the home).
+- Data rule (cloud seats never receive S1-S3; Gideon's senders enforce it, AckTalk is only a transport): `architecture/07-data-governance-privacy.md` §7.2.
 
 ### Web search subsystem (SearXNG)
 *Phase 2 scope (May 2026).* Local models have a fixed cutoff; local lookups also save Claude tokens.
@@ -238,7 +241,7 @@ Base: XFCE (~300MB idle), no display manager (XFCE launched by vncserver@1.servi
 |---|---|---|---|
 |1. RustDesk (daily driver)|RustDesk client on colinade + Mac (M1 personal, M4 work where allowed), iPhone, Android, Windows, Linux|Self-hosted Docker relay on colinade; hbbs 21115, 21116 (tcp+udp), 21118; hbbr 21117, 21119 (Tailscale/LAN only; no GT6 forward); `remote.thecol.in` (CF Tunnel for rendezvous; relay direct via Tailscale/LAN)|Best WAN performance; audio, clipboard, file transfer; zero data leaves your domain. Relay dies -> Method 2|
 |2. Tailscale + VNC (no-install fallback)|macOS Finder → Connect to Server → first `ssh -L 5901:localhost:5901 <admin>@colinade`, then `vnc://localhost:5901`; iOS Jump Desktop / RealVNC Viewer; Linux Remmina / TigerVNC viewer|TigerVNC bound to localhost only (-localhost yes), reached via SSH tunnel over Tailscale (not LAN, not public)|When RustDesk broken/uninstallable; native Mac Screen Sharing. Slower over WAN, no audio, basic clipboard, no file transfer. Tailscale down -> Method 3|
-|3. KasmVNC (browser-only)|Any browser|Docker on colinade, `desktop.thecol.in` behind Cloudflare Access (SSO + TOTP: email magic link / Google OAuth)|Work laptop (no installs beyond Claude Desktop/Code), hotel kiosks, friend's machines. Worst performance; dies if CF Tunnel down|
+|3. KasmVNC (browser-only)|Any browser|Docker on colinade, `desktop.thecol.in` behind Cloudflare Access (SSO + TOTP: email magic link / Google OAuth)|Work laptop (no installs beyond Claude Desktop/Code and one approved AckTalk agent program, `architecture/02-network.md` §2), hotel kiosks, friend's machines. Worst performance; dies if CF Tunnel down|
 
 XFCE apps: Bambu Studio (Flatpak, headless slicing without Mac), OrcaSlicer (Flatpak), Firefox, VS Code, Thunar, htop / btop / glances, all `architecture/05-gideon-beast-stack.md` §5b user-specified apps, standard XFCE utilities.
 

@@ -32,7 +32,7 @@ Hostname `gideon-ai`. Role: ALL model inference. Services, routing and policy ru
 ### Routing integration
 - LiteLLM stays on colinade and routes to Gideon_AI's inference endpoints over LAN/tailnet. Data-class rules unchanged: S3 local only; S2 per `architecture/07-data-governance-privacy.md` §7.2.
 - LiteLLM model alias for the primary local LLM: `qwen-3.8-flash` (placeholder; final alias TBD). Other docs should use this one alias.
-- AckTalk lane-2 seats on Gideon_AI (local Qwen sessions) use the same inference endpoints; S2/S3 work stays local in either lane.
+- AckTalk lane-2 seats on Gideon_AI (local Qwen sessions) use the same inference endpoints. Gideon_AI runs an AckTalk agent node; because no self-hosted runtime starts a turn when a message arrives, AckTalk's runner does it and enforces the protocol (one validated answer per message; repeated bad answers mark the item "agent failed" for the owner). Its first adapter speaks to any OpenAI-compatible endpoint with schema-checked output (Ollama, vLLM); planned in AckTalk's M5 (AckTalk's reply of 2026-11-28); S2/S3 work stays local in either lane.
 - Gideon_AI unreachable: S2/S3 requests fail closed (queue or error), never fall back to cloud. No fallback model tier.
 - Gemini is not part of Gideon routing (cut); it is allowed only for software development on the Mac mini: `architecture/03c-software-factory.md` §3c.
 

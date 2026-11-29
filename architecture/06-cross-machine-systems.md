@@ -318,11 +318,11 @@ The AI brain spans two machines (owner decision 2026-11-28). Gideon_AI (BOSGAME 
 └─────────────────────────────────────────────────────────────┘
 
 ┌─────────────────────────────────────────────────────────────┐
-│  AckTalk hub (on colinade by default), lane 2               │
+│  AckTalk server (on colinade), lane 2                       │
 │   ├── Subscription seats (Claude Code, Codex; Mac mini:     │
 │   │    Inkling/Gemini/Copilot) — S4 (+ code) only           │
-│   │     └── LANE-2 DATA GATE: no S1-S3 to cloud seats       │
-│   │         (REQUIREMENT, design before any Gideon data)    │
+│   │     └── SENDER CHECK: no S1-S3 to cloud seats           │
+│   │         (Gideon's senders; AckTalk only carries)        │
 │   └── Gideon_AI Qwen 3.8 Flash seat (local; S2/S3 stay here)│
 └─────────────────────────────────────────────────────────────┘
         ▲                        ▲
@@ -335,7 +335,7 @@ The AI brain spans two machines (owner decision 2026-11-28). Gideon_AI (BOSGAME 
                  subject to retention policy architecture/07-data-governance-privacy.md §7.4)
 ```
 
-- **Two cloud lanes (owner decision 2026-11-28):** AckTalk (owner's own LAN agent-messaging hub, repo `~/Github/AckTalk`; hub on colinade by default) is used in addition to LiteLLM, not instead of it.
+- **Two cloud lanes (owner decision 2026-11-28):** AckTalk (owner's own agent-messaging server, repo `~/Github/AckTalk`; on colinade from AckTalk's step 5, `architecture/03-colinade-stack.md` §3) is used in addition to LiteLLM, not instead of it.
   - **Lane 1, LiteLLM + API keys:** small programmatic high-frequency calls (n8n/script calls, parsing, classification, Haiku Tier-B reviewer); billed per token.
   - **Lane 2, AckTalk + subscription seats:** larger agentic work (build tasks, engineering, long sessions) by subscription-backed sessions (Claude Code, Codex; Inkling/Gemini/Copilot on the Mac mini, `architecture/03c-software-factory.md` §3c). Offloads API spend.
   - Local Qwen 3.8 Flash on Gideon_AI serves both lanes (as an AckTalk seat on lane 2); S2/S3 work stays local in either lane.

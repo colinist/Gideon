@@ -13,7 +13,8 @@
 - Gemini is allowed for software development on the Mac mini only. It is not part of the Gideon build and stays cut from all Gideon data routing (`architecture/03b-gideon-ai-stack.md` §3b).
 
 ### AckTalk seats
-- The Mac mini's agent sessions (Inkling, Claude Code, Codex, Gemini, Copilot) coordinate with Gideon_AI over AckTalk as seats (lane 2, subscription-backed). Hub host: colinade by default (`architecture/03-colinade-stack.md` §3; open question in `architecture/15-open-questions.md`).
+- The Mac mini runs an AckTalk agent node; its sessions (Inkling, Claude Code, Codex, Gemini, Copilot) coordinate with Gideon_AI over AckTalk as seats (lane 2, subscription-backed). Server: colinade from AckTalk's step 5 (`architecture/03-colinade-stack.md` §3). The owner approves the machine's keys on the owner's Pixel.
+- Guarantees per seat type (AckTalk's reply of 2026-11-28): Claude Code has hooks as the floor. Codex, Inkling, Gemini and Copilot have no stated guarantee yet; each needs its own AckTalk adapter and test, and Gideon routes no work to a seat type before that (`build/orchestration.md` §3).
 - Gemini and Copilot seats are for software development only here; never Gideon data routing or the Gideon build.
 
 ### Data boundary

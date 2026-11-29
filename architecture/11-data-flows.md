@@ -44,6 +44,8 @@ Stream returns over WAN to client
 
 ### Work laptop flow (no installs allowed beyond Claude Desktop/Code)
 
+One approved exception: AckTalk's agent program (`architecture/02-network.md` §2).
+
 ```
 Browser on work laptop → sonarr.thecol.in
         ↓

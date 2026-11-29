@@ -50,7 +50,7 @@ WoL enabled on colinade, Gideon_AI (M5 Max; verify on delivery), Gideon_Beast, c
 - **Personal phone (Tailscale):** full home network incl. subnet-routed LAN-only devices (Bambu, coliNAS admin); sensitive scopes auto-granted
 - **Hotel travel (TBD):** confirm GL.iNet / Google TV / Tailscale config
 - **Phone at work:** no Tailscale at work on any network (owner constraint, 2026-11-28), so it uses the Cloudflare paths: Access-gated web UIs, plus ntfy and Vaultwarden over the Tunnel with their own auth (`architecture/09-cloudflare-and-subdomains.md` §10). Chat, scope-grant and SSH stay Tailscale-only. Full list of outside paths: `architecture/02-network.md` §2 (Reaching Gideon from outside the home)
-- **Work laptop (no install permissions):** Cloudflare Tunnel + Access on `*.thecol.in`, SSO via email magic link or Google; **sensitive scopes default-denied per `architecture/07-data-governance-privacy.md` §7.3**
+- **Work laptop (no install permissions except one approved AckTalk agent program, `architecture/02-network.md` §2):** Cloudflare Tunnel + Access on `*.thecol.in`, SSO via email magic link or Google; **sensitive scopes default-denied per `architecture/07-data-governance-privacy.md` §7.3**
 - **Roommate:** LAN-only at home (Plex, Jellyfin); traveling: Plex native remote access, direct (port 32400)
 - **Out-of-band fallback (optional, deprioritized):** TP-Link Kasa smart plugs on colinade + coliNAS power inputs for hard power-cycle when SSH unreachable; manual physical override only; pre-travel kill switch is `lockdown.sh --hardlock` + trigger card (`architecture/07-data-governance-privacy.md` §7.5)
 

@@ -19,23 +19,23 @@ Every top-level section of every doc with a one-line summary, and its subsection
 
 ## `architecture/02-network.md` (8 KB)
 
-- **2. Network stack** (L5) — GT6 config, topology, rules, access paths, bandwidth, and pre-deployment steps.
+- **2. Network stack** (L5) — GT6 config, topology, rules, bandwidth, and access paths for Gideon.
   - Physical topology (L7) · Logical / data network (L34) · Reaching Gideon from outside the home (L41) · Bandwidth realities (L69) · Pre-deployment AT&T config (do BEFORE anything else) (L73)
 
-## `architecture/03-colinade-stack.md` (27 KB)
+## `architecture/03-colinade-stack.md` (28 KB)
 
 - **3. Software stack — colinade (Minisforum AI X1 Pro-370, services backbone)** (L5) — Specifies hardware, hostname colinade, role as services backbone, and Phase 1 Debian build state.
-  - Operating system + base (L11) · Container runtime + management (L17) · Networking layer (L22) · Reverse proxy + SSL (L26) · Power management (L29) · Media stack (L32) · *arr stack (all Docker) (L40) · 4K library curation (locked May 2026 — Movies only, TV is unified 1080p) (L54) · Download clients (Docker) (L64) · Music — acquisition (Docker) (L71) · Music — library + playback (L77) · Music — metadata + organization (L83) · Music — AI curation (Phase 7e, two tracks running in parallel) (L97) · Comics + ebooks (Docker) (L115) · Auto-transcoding (L118) · YouTube archival (L123) · AI brain — local inference (Docker) (L126) · AckTalk hub (agent-to-agent messaging) (L131) · Web search subsystem (SearXNG) (L135) · Vision-language model (VLM) — Phase 2 STRETCH goal (L143) · Productivity (Docker) (L146) · PDF tooling (Docker + native) (L149) · Office suite tooling (L163) · Smart home (Docker) (L171) · Voice (L175) · 3D printing support (L178) · Workflow automation (L181) · Code hosting + CI (L184) · Security (L189) · Monitoring + observability (Docker) (L198) · Productivity (consolidated — supersedes Linkding/Readeck/ArchiveBox/Mealie-secondary) (L207) · PDF tooling additions (L218) · SMTP relay (L221) · Voice (L224) · Backup (L227) · Remote desktop layer (three methods, all on colinade) (L234)
+  - Operating system + base (L11) · Container runtime + management (L17) · Networking layer (L22) · Reverse proxy + SSL (L26) · Power management (L29) · Media stack (L32) · *arr stack (all Docker) (L40) · 4K library curation (locked May 2026 — Movies only, TV is unified 1080p) (L54) · Download clients (Docker) (L64) · Music — acquisition (Docker) (L71) · Music — library + playback (L77) · Music — metadata + organization (L83) · Music — AI curation (Phase 7e, two tracks running in parallel) (L97) · Comics + ebooks (Docker) (L115) · Auto-transcoding (L118) · YouTube archival (L123) · AI brain — local inference (Docker) (L126) · AckTalk server (agent-to-agent messaging) (L131) · Web search subsystem (SearXNG) (L138) · Vision-language model (VLM) — Phase 2 STRETCH goal (L146) · Productivity (Docker) (L149) · PDF tooling (Docker + native) (L152) · Office suite tooling (L166) · Smart home (Docker) (L174) · Voice (L178) · 3D printing support (L181) · Workflow automation (L184) · Code hosting + CI (L187) · Security (L192) · Monitoring + observability (Docker) (L201) · Productivity (consolidated — supersedes Linkding/Readeck/ArchiveBox/Mealie-secondary) (L210) · PDF tooling additions (L221) · SMTP relay (L224) · Voice (L227) · Backup (L230) · Remote desktop layer (three methods, all on colinade) (L237)
 
 ## `architecture/03b-gideon-ai-stack.md` (5 KB)
 
 - **3b. Software stack — Gideon_AI (BOSGAME M5 MAX, AI brain)** (L5) — Hostname gideon-ai for model inference; services and policies reside on colinade.
   - Hardware and OS (L9) · Inference runtime and endpoints (L18) · Models (L24) · Routing integration (L32) · Interim before delivery (L39) · Power, network, monitoring (L42)
 
-## `architecture/03c-software-factory.md` (1 KB)
+## `architecture/03c-software-factory.md` (2 KB)
 
-- **3c. Software factory — Mac mini (name TBD)** (L5) — Mac mini M4 hardware, Inkling/Gideon AI agents, AckTalk seats, and S4-only data boundaries.
-  - Hardware (planned) (L7) · Role and agents (L10) · AckTalk seats (L15) · Data boundary (L19)
+- **3c. Software factory — Mac mini (name TBD)** (L5) — Mac mini M4 hardware, Inkling/Gideon AI agents, AckTalk seat rules, and S4-only data boundary constraints.
+  - Hardware (planned) (L7) · Role and agents (L10) · AckTalk seats (L15) · Data boundary (L20)
 
 ## `architecture/04-colinas-stack.md` (9 KB)
 
@@ -50,7 +50,7 @@ Every top-level section of every doc with a one-line summary, and its subsection
 
 ## `architecture/06-cross-machine-systems.md` (29 KB)
 
-- **6. Cross-machine systems** (L5) — Self-healing agents, cost guards, and n8n flows; service robustness; Plex resilience; memory subsystem; Firefly III; food capture; MCP coverage.
+- **6. Cross-machine systems** (L5) — Self-healing agents, cost guards, and ntfy notification topology for service recovery and memory governance.
   - 6.5 Self-healing repair agents (L7) · 6.1 Baseline service robustness + notification topology (locked May 2026) (L47) · 6.2 Plex Resilience subsystem (locked May 2026) (L82) · 6.3 Memory subsystem under self-healing (locked May 2026) (L129) · 6.4 Personal finance manager (Firefly III) (locked May 14, 2026) (L209) · 6.6 Food / nutrition capture (locked May 2026) (L235) · MCP (Model Context Protocol) coverage (L270) · AI brain architecture (L303)
 
 ## `architecture/07-data-governance-privacy.md` (34 KB)
@@ -67,12 +67,12 @@ Every top-level section of every doc with a one-line summary, and its subsection
 
 - **9. Cloudflare role (six functions, one account)** (L5) — Cloudflare functions: DNS, Tunnel, Access, Workers, Bouncer, Anthropic MCP; account settings for thecol domain, login, tunnel, and paid tier.
 - **10. Subdomain map and access policy** (L25) — Lists ~45 subdomains under thecol.in, defines three exposure tiers plus a sensitive-scope tier, and specifies canonical access policies.
-  - Public (no Access gate, app handles its own auth) (L29) · Cloudflare Access — base scope (you only, Vaultwarden passkey OR Authy TOTP per `architecture/07-data-governance-privacy.md` §7.5) (L34) · Cloudflare Access — sensitive scope required (`architecture/07-data-governance-privacy.md` §7.3) (L46) · Cloudflare Access — service tokens (machine-to-machine, for Claude on work laptop) (L63) · Explicitly NOT on Cloudflare (L67)
+  - Public (no Access gate, app handles its own auth) (L29) · Cloudflare Access — base scope (you only, Vaultwarden passkey OR Authy TOTP per `architecture/07-data-governance-privacy.md` §7.5) (L34) · Cloudflare Access — sensitive scope required (`architecture/07-data-governance-privacy.md` §7.3) (L47) · Cloudflare Access — service tokens (machine-to-machine, for Claude on work laptop) (L64) · Explicitly NOT on Cloudflare (L68)
 
 ## `architecture/11-data-flows.md` (5 KB)
 
-- **11. How everything communicates (data flow diagrams)** (L5) — Service request, Plex streaming, work laptop, MCP, self-healing, and lockdown flows with specific tools, ports, and security checks.
-  - Service request flow (you, on phone, anywhere Tailscale is allowed) (L7) · Plex remote streaming flow (you OR roommate, traveling) (L29) · Work laptop flow (no installs allowed beyond Claude Desktop/Code) (L45) · MCP / Claude Desktop flow (non-sensitive) (L63) · MCP flow (sensitive — receipts/messages/biometrics, on personal device) (L79) · MCP flow (sensitive — work laptop attempting access) (L97) · Self-healing flow (everything autonomous) (L112) · Lockdown flow (panic button per `architecture/07-data-governance-privacy.md` §7.5) (L140)
+- **11. How everything communicates (data flow diagrams)** (L5) — Service request, Plex streaming, work laptop, MCP, self-healing, and lockdown flows with specific tools, ports, and network paths.
+  - Service request flow (you, on phone, anywhere Tailscale is allowed) (L7) · Plex remote streaming flow (you OR roommate, traveling) (L29) · Work laptop flow (no installs allowed beyond Claude Desktop/Code) (L45) · MCP / Claude Desktop flow (non-sensitive) (L65) · MCP flow (sensitive — receipts/messages/biometrics, on personal device) (L81) · MCP flow (sensitive — work laptop attempting access) (L99) · Self-healing flow (everything autonomous) (L114) · Lockdown flow (panic button per `architecture/07-data-governance-privacy.md` §7.5) (L142)
 
 ## `architecture/12-build-execution.md` (7 KB)
 
@@ -90,8 +90,8 @@ Every top-level section of every doc with a one-line summary, and its subsection
 
 ## `architecture/15-open-questions.md` (18 KB)
 
-- **15. Open questions / deferred decisions** (L5) — Open questions table: status, owners, rules, and references for deferred items like Gideon_AI, network, and health.
-  - Open / deferred / locked (L7) · Closed decisions (L65)
+- **15. Open questions / deferred decisions** (L5) — Open questions, deferred decisions, and closed May 2026 decisions regarding tools, hardware, routing, and phase scope.
+  - Open / deferred / locked (L7) · Closed decisions (L66)
 
 ## `architecture/16-subscription-costs.md` (2 KB)
 
@@ -242,27 +242,27 @@ Every top-level section of every doc with a one-line summary, and its subsection
   - On the work laptop (L430) · On colinade (during/after build-kit install per Phase 1) (L442) · Verification (L454)
 - **Cross-references** (L466) — Links to build-kit, orchestration, Gideon AI stack, data governance, permissions, and auto mode docs.
 
-## `build/orchestration.md` (24 KB)
+## `build/orchestration.md` (25 KB)
 
 - **Table of contents** (L13) — Lists twelve topics including design principles, dispatch protocols, code direction, push notifications, and failure modes.
 - **1. Design principle and the cast** (L17) — Specifies roles (Cowork, Builders, Checkers, Gates, Colin), communication rules, deployment targets, and the one-way handoff via Dispatch.
 - **2. What routes to Colin vs. what gets delegated** (L30) — Routes to Colin: ~55–80 taps for payments, 2FA, physical layer, LUKS, and escalations. Delegated tasks listed for Cowork and Claude Code.
   - Routes to Colin (locked — these never get delegated) (L32) · Delegated to Cowork (computer-use, no Colin tap unless escalation) (L48) · Delegated to Claude Code (under sudoers allowlist + reviewer) (L64)
-- **3. The dispatch protocol (Cowork -> Claude Code)** (L70) — Specifies dispatch YAML structure, Cowork monitoring loop, and AckTalk agent-to-agent channel rules.
+- **3. The dispatch protocol (Cowork -> Claude Code)** (L70) — Specifies dispatch YAML structure, Cowork monitoring loop, and AckTalk agent-to-agent channel rules for work unit routing and failure handling.
   - Each work unit gets a `dispatch:` block (L72) · Cowork's monitoring loop (L121) · Why this isn't fragile (L125) · AckTalk: agent-to-agent channel (owner decision 2026-11-28) (L129)
-- **4. Why the reverse direction (Code -> Cowork) doesn't exist yet** (L137) — Code triggers Cowork via locked JSON files in /opt/homelab/needs-ui and ui-complete, not direct task triggering.
-- **5. Push-notification design — the four lanes** (L148) — Defines four ntfy topics (gideon-alerts, gideon-digest, gideon-approvals) with severity tiers, sounds, and latency expectations.
-  - Decision-lane message format (L159) · Implementation (L179)
-- **6. Per-phase orchestration patterns** (L192) — Four per-phase orchestration patterns and instructions for mixing them within each phase.
-  - Pattern A — Pure delegation (Colin involvement: 0 taps) (L195) · Pattern B — Cowork-driven UI with payment escalation (Colin involvement: 1-3 taps) (L197) · Pattern C — Identity ceremony (Colin involvement: full ceremony, no delegation) (L199) · Pattern D — Reviewer-mediated execution (Colin involvement: only on escalation) (L201) · Annotated phase mapping (8-phase model) (L204)
-- **7. The async approval mechanism (ntfy actions + Worker callback)** (L221) — Defines decision_queue schema, Worker logic for HMAC verification, and expiry policies per category.
-  - Component layout (L223) · Schema (L227) · The approval Worker (sketch) (L250) · Default expiry policy (L284)
-- **8. The decision queue UI (Homepage widget)** (L296) — Displays pending count, latest decision card details, and action buttons for non-urgent batch clearing.
-- **9. Cowork's bounded action scope** (L300) — Specifies allowed actions, blocked inputs, and YAML scope parameters including URLs, form values, escalation triggers, and limits.
-- **10. Failure modes and recovery** (L337) — Failure modes, behaviors, and recovery steps for crashes, delivery failures, unreachable workers, scope violations, disagreements, preconditions, lockdowns, AI outages, and expired decisions.
-- **11. Tradeoffs and mitigations** (L351) — Specifies mitigations for tradeoffs: scope exclusions, Falco monitoring, lockdown triggers, decision queues, reviewer agents, and timeout escalations.
-- **12. Open questions for the executable-format pass** (L365) — Specifies resolutions for dispatch formats, polling intervals, database choices, fallbacks, runtime locations, and monitoring rules.
-- **Companion documents** (L380) — Lists companion docs; gives version history, host roles (Gideon_AI, colinade), and Phase 1 status.
+- **4. Why the reverse direction (Code -> Cowork) doesn't exist yet** (L140) — Code triggers Cowork via locked JSON files in /opt/homelab/needs-ui and ui-complete, not direct task triggering.
+- **5. Push-notification design — the four lanes** (L151) — Defines four ntfy topics (gideon-alerts, gideon-digest, gideon-approvals) with severity tiers, sounds, and latency expectations.
+  - Decision-lane message format (L162) · Implementation (L182)
+- **6. Per-phase orchestration patterns** (L195) — Four per-phase orchestration patterns and instructions for mixing them within each phase.
+  - Pattern A — Pure delegation (Colin involvement: 0 taps) (L198) · Pattern B — Cowork-driven UI with payment escalation (Colin involvement: 1-3 taps) (L200) · Pattern C — Identity ceremony (Colin involvement: full ceremony, no delegation) (L202) · Pattern D — Reviewer-mediated execution (Colin involvement: only on escalation) (L204) · Annotated phase mapping (8-phase model) (L207)
+- **7. The async approval mechanism (ntfy actions + Worker callback)** (L224) — Defines decision_queue schema, Worker logic for HMAC verification, and expiry policies per category.
+  - Component layout (L226) · Schema (L230) · The approval Worker (sketch) (L253) · Default expiry policy (L287)
+- **8. The decision queue UI (Homepage widget)** (L299) — Displays pending count, latest decision card details, and action buttons for non-urgent batch clearing.
+- **9. Cowork's bounded action scope** (L303) — Specifies allowed actions, blocked inputs, and YAML scope parameters including URLs, form values, escalation triggers, and limits.
+- **10. Failure modes and recovery** (L340) — Failure modes, behaviors, and recovery steps for crashes, delivery failures, unreachable workers, scope violations, disagreements, preconditions, lockdowns, AI outages, and expired decisions.
+- **11. Tradeoffs and mitigations** (L354) — Specifies mitigations for tradeoffs: scope exclusions, Falco monitoring, lockdown triggers, decision queues, reviewer agents, and timeout escalations.
+- **12. Open questions for the executable-format pass** (L368) — Specifies resolutions for dispatch formats, polling intervals, database choices, fallbacks, runtime locations, and monitoring steps.
+- **Companion documents** (L383) — Lists companion docs; gives version history, host roles (Gideon_AI, colinade), and Phase 1 status.
 
 ## `build/phase1-install-runbook.md` (9 KB)
 
