@@ -80,11 +80,11 @@ Save & exit, boot the USB.
 Pick **"Graphical install"** (or plain Install). Walk through:
 
 1. Language / location / keyboard → your locale (timezone here or the script sets `America/Los_Angeles`).
-2. Network → **auto-configure via DHCP** over the 2.5GbE (wired, not WiFi). Keep DHCP, not a static IP; pin the address afterward as a **DHCP reservation on the GT6 router** (BOM §3). The setup script re-verifies DHCP on boot.
+2. Network → **auto-configure via DHCP** over the 2.5GbE (wired, not WiFi). Keep DHCP, not a static IP; pin the address afterward as a **DHCP reservation on the GT6 router** (`reference/bom.md` §3). The setup script re-verifies DHCP on boot.
 3. **Hostname:** `gideon-ai` (as built; rename to `colinade` pending, see Status)  ·  **Domain:** `local.thecol.in` (or blank).
 4. **Users:**
    - **Root password** set, or blank to force sudo-only (your call; the build model uses a sudo user).
-   - Create your admin user (the `ADMIN_USER` the setup script keeps SSH for). Pick the username per the BOM §4 "TBD" row and record it there.
+   - Create your admin user (the `ADMIN_USER` the setup script keeps SSH for). Pick the username per the `reference/bom.md` §4 "TBD" row and record it there.
 5. **Disk / encryption — the important one:**
    - Choose **"Guided – use entire disk and set up encrypted LVM"**.
    - Target the **1TB NVMe** (confirm the device — don't nuke a data drive).

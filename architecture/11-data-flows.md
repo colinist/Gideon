@@ -37,7 +37,7 @@ Plex serves direct (or transcodes via colinade's Radeon 890M VAAPI if needed)
         ↓
 Stream returns over WAN to client
         ↓
-(Bypasses Cloudflare entirely — locked decision per CF ToS architecture/02-network.md §2.8)
+(Bypasses Cloudflare entirely — locked decision per CF ToS (Cloudflare's own terms, section 2.8))
 ```
 
 ### Work laptop flow (no installs allowed beyond Claude Desktop/Code)

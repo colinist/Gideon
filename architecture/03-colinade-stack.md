@@ -31,7 +31,7 @@ Build state (Phase 1 in progress, 2026-11-28): Debian 13 Trixie + LUKS installed
 
 ### Media stack
 - Plex Media Server — native install (NOT Docker); VAAPI transcoding on Radeon 890M; Plex Pass lifetime.
-  - Remote: port 32400 forwarded on GT6 → `<plex-origin-host>:32400` (DNS-only, hostname pending Colin decision). NEVER proxied through Cloudflare (free-tier ToS `architecture/02-network.md` §2.8 forbids proxied video).
+  - Remote: port 32400 forwarded on GT6 → `<plex-origin-host>:32400` (DNS-only, hostname pending Colin decision). NEVER proxied through Cloudflare (free-tier ToS (Cloudflare's own terms, section 2.8) forbids proxied video).
   - Three libraries (locked May 2026): `Movies` (1080p, shared with friends/family); `Movies 4K` (4K HDR/Atmos, Colin's account only via Plex sharing — friends cannot see/browse/request; keeps remote 4K transcodes from melting the iGPU); `TV` (unified 1080p, no 4K TV library).
   - Colin's remote cap: "Original" at home, "8 Mbps 1080p" remote.
 - Jellyfin (Docker) — secondary server, primary AI-agent target; same three libraries via Watchstate from Plex; sharing also restricts 4K to Colin.
@@ -173,7 +173,7 @@ Workflow: sensitive docs (tax, medical, IDs, contracts) -> Paperless watch folde
 - Native HA MCP server (built-in 2025.2+) for runtime control + homeassistant-ai/ha-mcp for build-time config-as-code (run BOTH; complementary).
 
 ### Voice
-- Google Home -> HA Assist -> AI brain via webhook (existing hardware). Self-hosted Whisper/Piper deferred indefinitely (Whisper used on Gideon_AI for voice-note transcription per messaging playbook: `architecture/03b-gideon-ai-stack.md` §3b).
+- Google Home -> HA Assist -> AI brain via webhook (existing hardware). Self-hosted Whisper/Piper deferred indefinitely (Whisper on Gideon_AI for voice-note transcription: `pipelines/messaging.md` §8; runtime `architecture/03b-gideon-ai-stack.md` §3b).
 
 ### 3D printing support
 - Spoolman — filament inventory. OctoEverywhere — remote print monitoring (cloud-assisted; Bambu LAN mode keeps printer local-only).

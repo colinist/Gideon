@@ -65,7 +65,7 @@
 
 ### Explicitly NOT on Cloudflare
 
-- **Plex** — CF free-tier ToS `architecture/02-network.md` §2.8 forbids proxied video; Tailscale-only for you; roommate traveling uses native remote access (`plex.tv`, port 32400 forward)
+- **Plex** — CF free-tier ToS (Cloudflare's own terms, section 2.8) forbids proxied video; Tailscale-only for you; roommate traveling uses native remote access (`plex.tv`, port 32400 forward)
 - **Bambu printer touchscreen, SSH, NFS, raw Docker socket** — Tailscale only
 - **Synapse `chat.thecol.in`**, **`scope-grant.thecol.in`** — Tailscale-only A record (proxy OFF)
 - **`syncthing.thecol.in`** — Tailscale-only (own crypto; CF proxy adds nothing)

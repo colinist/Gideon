@@ -8,7 +8,7 @@
 - Don't run Watchtower or Diun-with-auto-pull — Diun notice-only, you decide
 - Don't auto-update containers — same reason
 - Don't expose anything publicly without Cloudflare Access — only exceptions: Plex (own auth, port 32400), `request.thecol.in` (Overseerr own auth), `plex-status.thecol.in` (read-only, `architecture/06-cross-machine-systems.md` §6.2), HMAC-token Workers `lockdown.thecol.in` / `approve.thecol.in` (`architecture/09-cloudflare-and-subdomains.md` §10)
-- Don't proxy Plex through Cloudflare — free-tier ToS `architecture/02-network.md` §2.8 forbids proxied video
+- Don't proxy Plex through Cloudflare — free-tier ToS (Cloudflare's own terms, section 2.8) forbids proxied video
 - Don't put downloads + media on different volumes — kills hardlinks, doubles storage
 - Don't trust shucked drives without `badblocks -wsv` 24+ hr burn-in
 - Don't run Recyclarr + Notifiarr TRaSH-sync together — they conflict

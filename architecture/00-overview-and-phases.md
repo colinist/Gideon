@@ -53,13 +53,13 @@ This doc supersedes all prior summaries and artifacts. Most recent locked decisi
 ### Phase 5 — Health & wellness
 *Scope expanded May 2026 after BP diagnosis (hypertension automation, medication tracking, food/nutrition capture). **No longer deprioritized.***
 - Components:
-  - Pixel Watch + Fitbit (via `colinist@gmail.com` personal account, biometrics playbook `architecture/02-network.md` §2) -> Google Fit/Health Connect -> `biometric_*` tables (S3 per `architecture/07-data-governance-privacy.md` §7.10/`architecture/07-data-governance-privacy.md` §7.11; `bp_readings`/`medication_log` also S3) per `pipelines/biometrics.md`.
+  - Pixel Watch + Fitbit (via `colinist@gmail.com` personal account, biometrics playbook `pipelines/biometrics.md` §2) -> Google Fit/Health Connect -> `biometric_*` tables (S3 per `architecture/07-data-governance-privacy.md` §7.10/`architecture/07-data-governance-privacy.md` §7.11; `bp_readings`/`medication_log` also S3) per `pipelines/biometrics.md`.
   - Omron Evolv BP monitor -> Omron Connect -> Fit -> HC -> `bp_readings` (S3).
   - Medication: HA `input_boolean.bp_med_*` + n8n -> `medication_log` (S3), `pipelines/biometrics.md` §B9; BP threshold alerts HA -> ntfy `gideon-alerts`, `pipelines/biometrics.md` §B9.1.
   - mcp-biometrics extended with `bp_query`, `medication_query`, `hypertension_correlation`, `food_*`; hypertension dashboard (Metabase), `pipelines/biometrics.md` §B10.
   - Food/nutrition per `pipelines/nutrition.md`: four input paths (Mealie cook-time, barcode/label OCR, receipt-extension, photo + VLM clarify on Gideon_AI) -> `food_log` (S2); OpenFoodFacts + USDA FoodData Central self-hosted mirrors on coliNAS; nightly rollup -> `biometric_daily.sodium_total`/`calories_consumed`/etc.; cross-domain joins to receipts/sleep/BP/medication.
   - Smart-scale deferred — manual weight entry.
-- Success: RHR/HRV/sleep score/activity flow nightly (Fitbit gap closed via colinist workaround, biometrics `architecture/02-network.md` §2); BP auto-ingested from Omron with configurable-threshold ntfy; medication adherence in hypertension dashboard; food logged via at least Mealie + barcode, sodium rolling up to `biometric_daily`; trend queries via mcp-biometrics with phone-tap auth per `architecture/07-data-governance-privacy.md` §7.10; "BP vs prior-night sleep vs prior-day sodium vs same-day med adherence" returns a usable chart.
+- Success: RHR/HRV/sleep score/activity flow nightly (Fitbit gap closed via colinist workaround, biometrics `pipelines/biometrics.md` §2); BP auto-ingested from Omron with configurable-threshold ntfy; medication adherence in hypertension dashboard; food logged via at least Mealie + barcode, sodium rolling up to `biometric_daily`; trend queries via mcp-biometrics with phone-tap auth per `architecture/07-data-governance-privacy.md` §7.10; "BP vs prior-night sleep vs prior-day sodium vs same-day med adherence" returns a usable chart.
 - Time 29-38h (biometrics baseline ~10-14h, hypertension addendum +4-5h, BP/medication data model +1h, nutrition +14-18h).
 - Output to user: clinical-grade tracking for an actual diagnosed condition. **Third "judge Gideon" milestone.**
 

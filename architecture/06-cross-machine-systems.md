@@ -70,7 +70,7 @@ Deterministic baseline handles the routine 95% of failures with no LLM in the pa
 
 **Network-layer monitoring (substrate for `architecture/07-data-governance-privacy.md` §7.12 cloud-exception policy):** AdGuard DNS query logging (every query, every device); ntopng on colinade (flow-level device → destination graphs); Router (GT6) flow logging where supported; Falco + CrowdSec (host-level; catches Gideon → third-party API calls, e.g. Ring API via HA). Policy (`architecture/07-data-governance-privacy.md` §7.12): all traffic monitored regardless of cloud-exception status.
 
-**Approval-surface tiering (locked May 2026):** ntfy bridges to paired Pixel Watch (generation TBD, BOM `architecture/05-gideon-beast-stack.md` §5) over Wear OS. Watch taps non-sensitive approvals but cannot do biometric re-auth, so it is NOT a valid surface for S3 egress grants.
+**Approval-surface tiering (locked May 2026):** ntfy bridges to paired Pixel Watch (generation TBD, `reference/bom.md` §5) over Wear OS. Watch taps non-sensitive approvals but cannot do biometric re-auth, so it is NOT a valid surface for S3 egress grants.
 
 | Tier | Topics | Approval surface | Auth |
 |------|--------|------------------|------|

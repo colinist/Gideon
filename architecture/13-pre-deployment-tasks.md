@@ -28,7 +28,7 @@ Phase 1 batch (UNVERIFIED: audit which are done) — Cowork drives the forms, Co
 
 ### Phase 5 health accounts (do before Phase 5, not before Phase 1)
 
-1. `colinist@gmail.com` personal Google account (Fitbit-only; Authy TOTP; recovery = colin@thecol.in) — biometrics playbook `architecture/02-network.md` §2
+1. `colinist@gmail.com` personal Google account (Fitbit-only; Authy TOTP; recovery = colin@thecol.in) — biometrics playbook `pipelines/biometrics.md` §2
 1. Fitbit account under colinist; pair Pixel Watch
 1. Omron Connect account; pair Omron Evolv BP monitor; connect to Google Fit
 1. Nutritionix free-tier API key (chain-restaurant nutrition) → Vaultwarden + n8n
