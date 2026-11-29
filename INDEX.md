@@ -22,7 +22,7 @@ Every top-level section of every doc with a one-line summary, and its subsection
 - **2. Network stack** (L5) — GT6 config, topology, rules, bandwidth, and access paths for Gideon.
   - Physical topology (L7) · Logical / data network (L34) · Reaching Gideon from outside the home (L41) · Bandwidth realities (L69) · Pre-deployment AT&T config (do BEFORE anything else) (L73)
 
-## `architecture/03-colinade-stack.md` (28 KB)
+## `architecture/03-colinade-stack.md` (29 KB)
 
 - **3. Software stack — colinade (Minisforum AI X1 Pro-370, services backbone)** (L5) — Specifies hardware, hostname colinade, role as services backbone, and Phase 1 Debian build state.
   - Operating system + base (L11) · Container runtime + management (L17) · Networking layer (L22) · Reverse proxy + SSL (L26) · Power management (L29) · Media stack (L32) · *arr stack (all Docker) (L40) · 4K library curation (locked May 2026 — Movies only, TV is unified 1080p) (L54) · Download clients (Docker) (L64) · Music — acquisition (Docker) (L71) · Music — library + playback (L77) · Music — metadata + organization (L83) · Music — AI curation (Phase 7e, two tracks running in parallel) (L97) · Comics + ebooks (Docker) (L115) · Auto-transcoding (L118) · YouTube archival (L123) · AI brain — local inference (Docker) (L126) · AckTalk server (agent-to-agent messaging) (L131) · Web search subsystem (SearXNG) (L138) · Vision-language model (VLM) — Phase 2 STRETCH goal (L146) · Productivity (Docker) (L149) · PDF tooling (Docker + native) (L152) · Office suite tooling (L166) · Smart home (Docker) (L174) · Voice (L178) · 3D printing support (L181) · Workflow automation (L184) · Code hosting + CI (L187) · Security (L192) · Monitoring + observability (Docker) (L201) · Productivity (consolidated — supersedes Linkding/Readeck/ArchiveBox/Mealie-secondary) (L210) · PDF tooling additions (L221) · SMTP relay (L224) · Voice (L227) · Backup (L230) · Remote desktop layer (three methods, all on colinade) (L237)
@@ -88,10 +88,10 @@ Every top-level section of every doc with a one-line summary, and its subsection
 
 - **14. Locked-in DON'T list** (L5) — Prohibits specific tools, configurations, and actions including Wazuh, auto-updates, public exposure, and sensitive data routing rules.
 
-## `architecture/15-open-questions.md` (18 KB)
+## `architecture/15-open-questions.md` (19 KB)
 
-- **15. Open questions / deferred decisions** (L5) — Open questions, deferred decisions, and closed May 2026 decisions regarding tools, hardware, routing, and phase scope.
-  - Open / deferred / locked (L7) · Closed decisions (L66)
+- **15. Open questions / deferred decisions** (L5) — Open questions table: status, owners, references, and rules for deferred items like Gideon_AI, AckTalk, and hardware.
+  - Open / deferred / locked (L7) · Closed decisions (L67)
 
 ## `architecture/16-subscription-costs.md` (2 KB)
 
