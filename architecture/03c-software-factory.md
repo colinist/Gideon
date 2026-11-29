@@ -18,4 +18,4 @@
 
 ### Data boundary
 - Code, configs and S4 data only. Never S1-S3.
-- Applies to every cloud AckTalk seat: messages or rooms addressed to a cloud seat must never carry S1-S3 content. Local seats (Gideon_AI Qwen) keep S2/S3 work local. Lane-2 enforcement is to be designed before lane 2 carries any Gideon data (`architecture/07-data-governance-privacy.md` §7.2).
+- Applies to every cloud AckTalk seat: messages or rooms addressed to a cloud seat must never carry S1-S3 content. Local seats (Gideon_AI Qwen) keep S2/S3 work local. Enforcement is the sender's job (AckTalk is only a transport) and is to be designed before lane 2 carries any Gideon data (`architecture/07-data-governance-privacy.md` §7.2).

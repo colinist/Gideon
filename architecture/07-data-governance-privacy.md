@@ -31,7 +31,7 @@ Two active routing targets; third structurally provisioned, unoccupied (config e
 
 AckTalk lane 2 (owner decision 2026-11-28; used in addition to LiteLLM, not a replacement): lane 1 = LiteLLM + API keys (programmatic, high-frequency calls); lane 2 = AckTalk + subscription-backed agent seats (Claude Code, Codex; build/engineering sessions; Inkling/Gemini/Copilot on the Mac mini for software dev only). Local Qwen serves both lanes; S2/S3 work stays local in either.
 - **Same class rules**: cloud seats on lane 2 get S4 only (plus code in the Mac mini factory, `architecture/03c-software-factory.md` §3c). Never S1-S3, never S4-reserved.
-- **REQUIREMENT**: AckTalk messages and rooms addressed to cloud seats must never carry S1-S3 content. Enforcement (LiteLLM's equivalent gate for lane 2) must be designed before lane 2 carries any Gideon data; routing rule and enforcement are open in `architecture/15-open-questions.md` §15.
+- **REQUIREMENT**: AckTalk messages and rooms addressed to cloud seats must never carry S1-S3 content. AckTalk is a transport (a comms channel, owner 2026-11-28) and does not police content, so the check is the sender's job: Gideon's dispatchers (orchestrator, n8n, seat wrappers) classify content and refuse to post S1-S3 to a cloud seat. That sender-side check must be designed before lane 2 carries any Gideon data; routing rule and enforcement are open in `architecture/15-open-questions.md` §15.
 - **Subscription-account training/retention settings must be verified** (consumer-plan terms differ from API terms); open in `architecture/15-open-questions.md` §15.
 
 Locked rules:

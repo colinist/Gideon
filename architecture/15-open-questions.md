@@ -56,7 +56,7 @@
 |AckTalk provider subscription terms|Open — verify (do not assume) that Claude/Codex (and Inkling/Gemini/Copilot on the Mac mini) subscription terms allow this automated, hub-coordinated use|
 |AckTalk subscription-account training/retention settings|Open — consumer-plan privacy terms differ from API terms; check training/retention settings on each subscription account before lane 2 carries Gideon data|
 |AckTalk hub host|Open — colinade by default (always-on services host); Gideon_AI's Qwen and Mac mini factory sessions join as seats (`architecture/03c-software-factory.md` §3c)|
-|AckTalk lane-2 data-rule enforcement|Open — cloud seats may receive only what `architecture/07-data-governance-privacy.md` §7.2 allows (S4, plus code in the Mac mini factory); AckTalk messages/rooms to cloud seats must never carry S1-S3. LiteLLM gates lane 1, so lane 2 needs an equivalent gate; design before lane 2 carries any Gideon data|
+|Lane-2 data-rule enforcement (Gideon sender side)|Open — cloud seats may receive only what `architecture/07-data-governance-privacy.md` §7.2 allows (S4, plus code in the Mac mini factory); AckTalk messages/rooms to cloud seats must never carry S1-S3. LiteLLM gates lane 1; on lane 2 the check sits with Gideon's senders (orchestrator, n8n, seat wrappers), not AckTalk, which is only a transport; design before lane 2 carries any Gideon data|
 
 ### Closed decisions
 

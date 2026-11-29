@@ -34,7 +34,7 @@ Every top-level section of every doc with a one-line summary, and its subsection
 
 ## `architecture/03c-software-factory.md` (1 KB)
 
-- **3c. Software factory — Mac mini (name TBD)** (L5) — Mac mini hardware specs, Inkling/Gideon AI roles, AckTalk seat coordination, and S4-only data boundaries.
+- **3c. Software factory — Mac mini (name TBD)** (L5) — Mac mini M4 hardware, Inkling/Gideon AI agents, AckTalk seats, and S4-only data boundaries.
   - Hardware (planned) (L7) · Role and agents (L10) · AckTalk seats (L15) · Data boundary (L19)
 
 ## `architecture/04-colinas-stack.md` (9 KB)
@@ -50,7 +50,7 @@ Every top-level section of every doc with a one-line summary, and its subsection
 
 ## `architecture/06-cross-machine-systems.md` (29 KB)
 
-- **6. Cross-machine systems** (L5) — Self-healing agents, cost guards, and ntfy notification topology for service recovery and memory governance.
+- **6. Cross-machine systems** (L5) — Self-healing agents, cost guards, and n8n flows; service robustness; Plex resilience; memory subsystem; Firefly III; food capture; MCP coverage.
   - 6.5 Self-healing repair agents (L7) · 6.1 Baseline service robustness + notification topology (locked May 2026) (L47) · 6.2 Plex Resilience subsystem (locked May 2026) (L82) · 6.3 Memory subsystem under self-healing (locked May 2026) (L129) · 6.4 Personal finance manager (Firefly III) (locked May 14, 2026) (L209) · 6.6 Food / nutrition capture (locked May 2026) (L235) · MCP (Model Context Protocol) coverage (L270) · AI brain architecture (L303)
 
 ## `architecture/07-data-governance-privacy.md` (34 KB)
@@ -90,7 +90,7 @@ Every top-level section of every doc with a one-line summary, and its subsection
 
 ## `architecture/15-open-questions.md` (16 KB)
 
-- **15. Open questions / deferred decisions** (L5) — Open questions table: status of items like Caddy, Authelia, Gideon_AI hardware, and phase decisions.
+- **15. Open questions / deferred decisions** (L5) — Open questions table: status of items like Caddy, Authelia, Gideon_AI specs, and phase decisions.
   - Open / deferred / locked (L7) · Closed decisions (L61)
 
 ## `architecture/16-subscription-costs.md` (2 KB)
